@@ -32,14 +32,36 @@ function MetricCard({ icon: Icon, label, value, subtext, accent = 'cyan' }) {
   );
 }
 
+function featureHelp(feature) {
+  const help = {
+    'ACK Flag Count': {
+      description: 'Number of ACK flags in the flow.',
+      placeholder: 'e.g. 0 or 1',
+    },
+    Init_Win_bytes_forward: {
+      description: 'Initial forward TCP window size in bytes.',
+      placeholder: 'e.g. 8192',
+    },
+    Inbound: {
+      description: 'Numeric indicator for inbound traffic (0 or 1).',
+      placeholder: 'e.g. 0 or 1',
+    },
+    'Flow Packets/s': {
+      description: 'Packets transmitted per second.',
+      placeholder: 'e.g. 150.5',
+    },
+    'Destination Port': {
+      description: 'Destination port number.',
+      placeholder: 'e.g. 80, 443, 53',
+    },
+  };
+  return help[feature] || {
+    description: 'Numeric value required by the active model.',
+    placeholder: 'Enter numeric value',
+  };
+}
+
 export default function App() {
-  const [formData, setFormData] = useState({
-    'ACK Flag Count': 0,
-    'Init_Win_bytes_forward': 8192,
-    Inbound: 1,
-    'Flow Packets/s': 150.5,
-    'Destination Port': 80,
-  });
   const [fingerprintData, setFingerprintData] = useState({
     'ACK Flag Count': 0,
     'Flow Duration': 20902.5,
@@ -53,6 +75,10 @@ export default function App() {
   const [result, setResult] = useState(null);
   const [fingerprintResult, setFingerprintResult] = useState(null);
   const [behaviorResult, setBehaviorResult] = useState(null);
+  const [featureNames, setFeatureNames] = useState([]);
+  const [featureValues, setFeatureValues] = useState({});
+  const [featureLoading, setFeatureLoading] = useState(true);
+  const [featureLoadError, setFeatureLoadError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [fingerprintLoading, setFingerprintLoading] = useState(false);
   const [behaviorLoading, setBehaviorLoading] = useState(false);
@@ -114,14 +140,73 @@ export default function App() {
     return () => { active = false; };
   }, []);
 
-  const handleInputChange = e => setFormData({ ...formData, [e.target.name]: parseFloat(e.target.value) || 0 });
+  useEffect(() => {
+    let active = true;
+
+    const loadFeatures = async () => {
+      setFeatureLoading(true);
+      setFeatureLoadError(null);
+      try {
+        const response = await axios.get(`${API_URL}/predict/features`);
+        const features = response.data?.features;
+        if (
+          response.data?.status !== 'success' ||
+          !Array.isArray(features) ||
+          response.data?.feature_count !== 5 ||
+          features.length !== response.data.feature_count ||
+          new Set(features).size !== features.length ||
+          features.some(feature => typeof feature !== 'string')
+        ) {
+          throw new Error('Model feature API returned an invalid response.');
+        }
+        if (active) {
+          setFeatureNames(features);
+          setFeatureValues(Object.fromEntries(features.map(feature => [feature, ''])));
+        }
+      } catch (err) {
+        if (active) {
+          setFeatureNames([]);
+          setFeatureValues({});
+          setFeatureLoadError(
+            err.response?.data?.error ||
+            err.message ||
+            'Unable to load the trained model feature list.'
+          );
+        }
+      } finally {
+        if (active) setFeatureLoading(false);
+      }
+    };
+
+    loadFeatures();
+    return () => { active = false; };
+  }, []);
+
+  const handleFeatureInputChange = e => {
+    setFeatureValues(values => ({ ...values, [e.target.name]: e.target.value }));
+  };
   const handleFingerprintInputChange = e => setFingerprintData({ ...fingerprintData, [e.target.name]: parseFloat(e.target.value) || 0 });
   const handleBehaviorInputChange = e => setBehaviorData({ ...behaviorData, [e.target.name]: e.target.value });
 
   const handlePredict = async e => {
-    e.preventDefault(); setLoading(true); setError(null); setResult(null);
+    e.preventDefault();
+    setError(null);
+    setResult(null);
+    const invalidFields = featureNames.filter(feature => {
+      const value = featureValues[feature];
+      return value === undefined || value.trim() === '' || !Number.isFinite(Number(value));
+    });
+    if (invalidFields.length) {
+      setError(`Enter a valid numeric value for every model feature. Missing or invalid: ${invalidFields.join(', ')}`);
+      return;
+    }
+
+    setLoading(true); setError(null); setResult(null);
     try {
-      const response = await axios.post(`${API_URL}/predict`, formData);
+      const payload = Object.fromEntries(
+        featureNames.map(feature => [feature, Number(featureValues[feature])])
+      );
+      const response = await axios.post(`${API_URL}/predict`, payload);
       const prediction = response.data?.results?.[0];
       if (
         response.data?.status !== 'success' ||
@@ -135,7 +220,13 @@ export default function App() {
         throw new Error('DDoS API returned an invalid prediction response.');
       }
       setResult(prediction);
-    } catch (err) { setError(err.response?.data?.error || err.message || 'Failed to connect to Flask API.'); }
+    } catch (err) {
+      setError(
+        err.response?.data?.error ||
+        err.message ||
+        'Unable to connect to the DDoS analysis API.'
+      );
+    }
     finally { setLoading(false); }
   };
 
@@ -287,11 +378,54 @@ export default function App() {
           </section>
 
           <section id="module-1" className="module-section">
-            <ModuleHeader number="01" accent="cyan" kicker="CORE DETECTION" title="DDoS Detection" description="Classify network-flow input as benign or attack-like." status={moduleHealth.ddos} />
-            <div className="assessment-note"><AlertTriangle size={15} /><span>Manual-input prototype: the trained Random Forest expects the full 81-feature vector. This form does not supply it, so no prediction is made until complete traffic feature extraction is available.</span></div>
+            <ModuleHeader number="01" accent="cyan" kicker="CORE DETECTION" title="DDoS Detection" description="Enter a complete network-flow record and analyze it using the trained Random Forest." status={moduleHealth.ddos} />
             <div className="module-layout">
-              <form className="form-panel" onSubmit={handlePredict}><PanelTitle title="Traffic Features" sub="Provide the values required by the current prototype." icon={<Network size={19} />} /><div className="input-grid">{Object.keys(formData).map(key => <label className="field" key={key}><span>{key}</span><input type="number" name={key} value={formData[key]} onChange={handleInputChange} /></label>)}</div>{error && <div className="error-box">{error}</div>}<button className="primary-button cyan-button" disabled={loading}>{loading ? <RefreshCw className="spin" size={18} /> : <ShieldAlert size={18} />}{loading ? 'Analyzing Traffic...' : 'Run DDoS Analysis'}</button></form>
-              <ResultPanel title="Detection Result" sub="Latest Module 1 response">{result ? <ResultState type={result.prediction === 'Attack' ? 'danger' : 'safe'} icon={result.prediction === 'Attack' ? <ShieldAlert size={36} /> : <ShieldCheck size={36} />} label="Traffic Classification" value={result.prediction} sub={`Confidence ${result.confidence}%`} /> : <EmptyState icon={<CircleDot size={28} />} title="Awaiting analysis" text="Submit traffic features to see the result here." />}</ResultPanel>
+              <form className="form-panel feature-form" onSubmit={handlePredict}>
+                <PanelTitle title="Network-Flow Inputs" sub="Five features used by the Module 1 model." icon={<Network size={19} />} />
+                <p className="feature-form-intro">Enter the five selected network-flow features and submit them directly to the Random Forest. Prediction confidence is not the same as model accuracy; this prototype does not capture live traffic.</p>
+                {featureLoading && <div className="feature-loading"><RefreshCw className="spin" size={17} />Loading required model features...</div>}
+                {featureLoadError && <div className="error-box">{featureLoadError}</div>}
+                {!featureLoading && !featureLoadError && (
+                  <div className="input-grid feature-grid">
+                    {featureNames.map(feature => {
+                      const help = featureHelp(feature);
+                      return (
+                        <label className="field" key={feature}>
+                          <span>{feature}</span>
+                          <input
+                            type="number"
+                            step="any"
+                            name={feature}
+                            value={featureValues[feature] ?? ''}
+                            onChange={handleFeatureInputChange}
+                            placeholder={help.placeholder}
+                            disabled={loading}
+                          />
+                          <small>{help.description}</small>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+                {error && <div className="error-box" role="alert">{error}</div>}
+                <button className="primary-button cyan-button" disabled={loading || featureLoading || Boolean(featureLoadError) || featureNames.length !== 5}>
+                  {loading ? <RefreshCw className="spin" size={18} /> : <ShieldAlert size={18} />}
+                  {loading ? 'Analyzing Traffic...' : 'Run DDoS Analysis'}
+                </button>
+              </form>
+              <ResultPanel title="Detection Result" sub="Latest Module 1 response">
+                {result ? (
+                  <ResultState type={result.prediction === 'Attack' ? 'danger' : 'safe'} icon={result.prediction === 'Attack' ? <ShieldAlert size={36} /> : <ShieldCheck size={36} />} label="Prediction" value={result.prediction} sub={`Confidence ${result.confidence}%`} />
+                ) : (
+                  <EmptyState icon={<CircleDot size={28} />} title={error ? 'Analysis error' : 'Awaiting analysis'} text={error || 'Enter a complete network-flow record and run DDoS analysis to see the result here.'} />
+                )}
+                <div className="prediction-details">
+                  {result && <div className="prediction-detail"><span>Prediction</span><strong>{result.prediction}</strong></div>}
+                  {result && <div className="prediction-detail"><span>Confidence</span><strong>{result.confidence}%</strong></div>}
+                  {result && <div className="prediction-detail"><span>Class code</span><strong>{result.class_code}</strong></div>}
+                  <div className="prediction-detail"><span>Status</span><strong className={result ? 'result-status-success' : error ? 'result-status-error' : ''}>{result ? 'Success' : error ? 'Error' : 'Awaiting input'}</strong></div>
+                </div>
+              </ResultPanel>
             </div>
           </section>
 
