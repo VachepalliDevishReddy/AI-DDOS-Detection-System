@@ -1,840 +1,594 @@
 # Mini-Project Testing & Validation
 
-## 1. Purpose
+## AI-Powered Multi-Layer Cybersecurity Threat Detection System
 
-This document records the validation strategy for the **AI-Powered Multi-Layer Cybersecurity Threat Detection System** mini-project.
-
-The objective is to demonstrate that each implemented security layer can:
-
-- accept its expected input,
-- validate invalid input,
-- produce a structured result,
-- expose a working health/API endpoint where applicable, and
-- integrate with the next security layer.
-
-The mini-project is an academic/research prototype. It is not presented as a production network-defense platform.
+This document records the functional validation performed for the mini-project. Testing covers backend APIs, individual security modules, end-to-end threat assessment, frontend integration, invalid-input handling, and safety constraints.
 
 ---
 
-## 2. Test Environment
+## 1. System Architecture Under Test
 
-### Backend
+The mini-project contains seven integrated modules:
 
-- Python
-- Flask
-- Flask-CORS
-- Scikit-learn
-- PyTorch
-- Pandas
-- NumPy
-- Joblib
+1. M1 — DDoS Detection
+2. M2 — Traffic Fingerprinting
+3. M3 — Behavioral Analytics
+4. M4 — Predictive Threat Detection
+5. M5 — Unified Threat Scoring
+6. M6 — Explainable AI
+7. M7 — Controlled Automated Response
 
-### Frontend
+Backend API:
 
-- React
-- Vite
-- JavaScript / JSX
+`http://127.0.0.1:5000`
 
-### Dataset
+Frontend:
 
-- CIC-DDoS2019-derived balanced subset
-- File: `miniproject/dataset/balanced_syn.csv`
-- 784 rows
-- 392 BENIGN
-- 392 SYN
-
-### Backend URL
-
-```text
-http://127.0.0.1:5000
-```
+Vite + React dashboard
 
 ---
 
-# 3. Module Test Matrix
+## 2. Module Health Validation
 
-| ID | Module | Test | Expected Result |
-|---|---|---|---|
-| M1-T01 | DDoS Detection | Valid BENIGN flow | Benign classification |
-| M1-T02 | DDoS Detection | Valid SYN flow | Attack classification |
-| M1-T03 | DDoS Detection | Missing feature | HTTP 400 validation error |
-| M1-T04 | DDoS Detection | Non-numeric/invalid value | HTTP 400 validation error |
-| M2-T01 | Fingerprinting | Valid traffic fingerprint | Score and anomaly classification |
-| M2-T02 | Fingerprinting | Missing fingerprint feature | HTTP 400 validation error |
-| M3-T01 | Behavioral Analytics | Normal traffic sequence | Low/Normal behavioral score |
-| M3-T02 | Behavioral Analytics | Escalating traffic sequence | High-risk behavioral score |
-| M3-T03 | Behavioral Analytics | Fewer than 2 observations | HTTP 400 validation error |
-| M4-T01 | Predictive Detection | 10+ valid flow observations | Future-threat probability/result |
-| M4-T02 | Predictive Detection | Fewer than 10 flows | HTTP 400 validation error |
-| M5-T01 | Unified Scoring | Valid four-module scores | Unified 0â€“100 score and risk level |
-| M5-T02 | Unified Scoring | Score outside 0â€“100 | HTTP 400 validation error |
-| M6-T01 | Explainable AI | Valid M5 assessment | Human-readable explanations |
-| M6-T02 | Explainable AI | Invalid score | HTTP 400 validation error |
-| M7-T01 | Controlled Response | Low/medium/high/critical risk | Appropriate recommendation |
-| M7-T02 | Controlled Response | Multiple severe indicators | Escalation recommendation |
-| M7-T03 | Controlled Response | Any response | No real network action; recommendation-only |
+| Module | Model / Method | Status |
+|---|---|---|
+| M1 DDoS Detection | Random Forest | PASS |
+| M2 Traffic Fingerprinting | Anomaly-based analysis | PASS |
+| M3 Behavioral Analytics | Statistical behavior analysis | PASS |
+| M4 Predictive Threat Detection | GRU | PASS |
+| M5 Unified Threat Scoring | Weighted scoring | PASS |
+| M6 Explainable AI | Rule-based interpretation | PASS |
+| M7 Controlled Response | Recommendation layer | PASS |
+
+The dashboard confirmed **7/7 modules ready** and the backend API was reachable.
 
 ---
 
-# 4. M1 â€” DDoS Detection Testing
+## 3. M1 — DDoS Detection
 
-## Endpoint
+### Model
 
-```text
-GET  /health
-GET  /predict/samples
-POST /predict/sample
-POST /predict
-POST /predict/features
-```
+Random Forest classifier using five selected traffic features:
 
-## Validated Features
+- ACK Flag Count
+- Init_Win_bytes_forward
+- Inbound
+- Flow Packets/s
+- Destination Port
 
-```text
-ACK Flag Count
-Init_Win_bytes_forward
-Inbound
-Flow Packets/s
-Destination Port
-```
+### Attack Test
 
-## Test M1-T01 â€” BENIGN Sample
+Input:
 
-PowerShell:
-
-```powershell
-$body = @{ sample = "benign" } | ConvertTo-Json
-Invoke-RestMethod -Uri "http://127.0.0.1:5000/predict/sample" -Method Post -ContentType "application/json" -Body $body
-```
+- ACK Flag Count = 1
+- Init_Win_bytes_forward = 5840
+- Inbound = 1
+- Flow Packets/s = 2,000,000
+- Destination Port = 19076
 
 Expected:
 
-```text
-classification = Benign
-prediction = 0
-```
+Attack classification.
 
-The current project README records successful real-dataset regression testing for a BENIGN sample.
+Observed:
 
-## Test M1-T02 â€” SYN Sample
+- Prediction = Attack
+- Prediction code = 1
+- Confidence = 100%
 
-```powershell
-$body = @{ sample = "attack" } | ConvertTo-Json
-Invoke-RestMethod -Uri "http://127.0.0.1:5000/predict/sample" -Method Post -ContentType "application/json" -Body $body
-```
+**Result: PASS**
 
-Expected:
+### Benign Test
 
-```text
-classification = Attack
-prediction = 1
-```
+Input represented normal DNS-like traffic:
 
-The current project README records successful real-dataset regression testing for a SYN sample.
+- ACK Flag Count = 0
+- Init_Win_bytes_forward = -1
+- Inbound = 0
+- Flow Packets/s = 191.9846
+- Destination Port = 53
 
-## Test M1-T03 â€” Missing Feature Validation
+Observed:
 
-```powershell
-$body = @{
-    "ACK Flag Count" = 1
-} | ConvertTo-Json
+- Prediction = Benign
+- Prediction code = 0
+- Confidence = 100%
 
-Invoke-RestMethod -Uri "http://127.0.0.1:5000/predict/features" -Method Post -ContentType "application/json" -Body $body
-```
+**Result: PASS**
 
-Expected:
+### Invalid Input Test
 
-```text
-HTTP 400
-Missing required features
-```
+A request with missing required features returned HTTP 400 and identified the missing fields.
 
-## Test M1-T04 â€” Invalid Numeric Value
-
-Send a string such as `"abc"` for a numeric feature.
-
-Expected:
-
-```text
-HTTP 400
-<feature> must be numeric
-```
+**Result: PASS**
 
 ---
 
-# 5. M2 â€” Traffic Fingerprinting Testing
+## 4. M2 — Traffic Fingerprinting
 
-## Endpoint
+M2 compares traffic characteristics against the learned benign profile.
 
-```text
-GET  /fingerprint/health
-POST /fingerprint
-```
+### Normal Traffic Test
 
-## Features
+A real benign dataset row was supplied.
 
-```text
-ACK Flag Count
-Flow Duration
-Total Length of Fwd Packets
-Fwd Packet Length Mean
-Flow Packets/s
-Destination Port
-Init_Win_bytes_forward
-```
+Observed:
 
-## Test M2-T01 â€” Valid Fingerprint
+- Anomaly Score = 0
+- Classification = Normal
+- Feature deviations = 0
 
-Example structure:
+**Result: PASS**
 
-```powershell
-$body = @{
-    "ACK Flag Count" = 0
-    "Flow Duration" = 20902.5
-    "Total Length of Fwd Packets" = 74
-    "Fwd Packet Length Mean" = 74
-    "Flow Packets/s" = 10
-    "Destination Port" = 80
-    "Init_Win_bytes_forward" = 8192
-} | ConvertTo-Json
+### Attack-Like Traffic Test
 
-Invoke-RestMethod -Uri "http://127.0.0.1:5000/fingerprint" -Method Post -ContentType "application/json" -Body $body
-```
+An intentionally abnormal traffic profile was supplied with:
 
-Expected response contains:
+- High packet rate
+- Unusual destination port
+- Modified TCP characteristics
+- Abnormal initialization window
 
-- fingerprint score,
-- anomaly classification,
-- feature-level deviation information.
+Observed:
 
-## Test M2-T02 â€” Missing Feature
+- Anomaly Score = 100
+- Classification = Anomalous
+- Threshold = 38
 
-Remove one of the seven required features.
+**Result: PASS**
 
-Expected:
+### Dataset Evaluation
 
-```text
-HTTP 400
-Missing fingerprint features
-```
+Recorded evaluation:
 
-## Current Validation Result
-
-The project currently documents:
-
-| Metric | Result |
-|---|---:|
-| Accuracy | 84.32% |
-| Precision | 76.47% |
-| Recall | 99.15% |
-| F1 Score | 86.35% |
+- Accuracy = 84.32%
+- Precision = 76.47%
+- Recall = 99.15%
+- F1 Score = 86.35%
 
 Confusion matrix:
 
-```text
-TN = 82
-FP = 36
-FN = 1
-TP = 117
-```
+- TN = 82
+- FP = 36
+- FN = 1
+- TP = 117
 
 ---
 
-# 6. M3 â€” Behavioral Analytics Testing
+## 5. M3 — Behavioral Analytics
 
-## Endpoint
+M3 evaluates traffic-rate history for escalation, persistence, bursts and trends.
 
-```text
-GET  /behavior/health
-POST /behavior
-```
+### Normal Behavior
 
-## Test M3-T01 â€” Normal Sequence
+Input:
 
-```powershell
-$body = @{
-    flow_packets_history = @(150,160,170,180,190)
-} | ConvertTo-Json
+`[150, 160, 170, 180, 190]`
 
-Invoke-RestMethod -Uri "http://127.0.0.1:5000/behavior" -Method Post -ContentType "application/json" -Body $body
-```
+Observed:
 
-Current documented result:
+- Average = 170
+- Score = 26.52
+- Classification = Normal
+- Burst = false
+- Trend = Increasing
+- Persistence = 0
 
-```text
-Score: 26.52
-Classification: Normal
-```
+**Result: PASS**
 
-## Test M3-T02 â€” Attack-Like Escalation
+### Escalating Behavior
 
-```powershell
-$body = @{
-    flow_packets_history = @(150,170,250,600,2000,8000,20000)
-} | ConvertTo-Json
+Input:
 
-Invoke-RestMethod -Uri "http://127.0.0.1:5000/behavior" -Method Post -ContentType "application/json" -Body $body
-```
+`[150, 170, 250, 600, 2000, 8000, 20000]`
 
-Current documented result:
+Observed:
 
-```text
-Score: 100
-Classification: High Risk
-```
+- Average = 4452.86
+- Score = 100
+- Classification = High Risk
+- Burst = true
+- Escalation = 100
+- Maximum = 20000
+- Persistence = 42.86
+- Trend = Increasing
 
-## Test M3-T03 â€” Invalid Short Sequence
+**Result: PASS**
 
-```powershell
-$body = @{
-    flow_packets_history = @(150)
-} | ConvertTo-Json
+### Invalid Input
 
-Invoke-RestMethod -Uri "http://127.0.0.1:5000/behavior" -Method Post -ContentType "application/json" -Body $body
-```
+A request containing fewer than two observations was rejected with an appropriate validation message.
 
-Expected:
-
-```text
-HTTP 400
-At least two observations are required
-```
+**Result: PASS**
 
 ---
 
-# 7. M4 â€” Predictive Threat Detection Testing
+## 6. M4 — Predictive Threat Detection
 
-## Endpoint
+M4 uses a trained GRU model with:
 
-```text
-GET  /predictive/health
-POST /predictive
-```
+- 18 input features
+- Sequence length = 10
+- Prediction horizon = 3
+- Classification threshold = 0.5
 
-## Input Requirement
+### Normal Sequence
 
-The GRU uses:
+A stable sequence of ten benign flow observations was supplied.
 
-```text
-Sequence length: 10 flows
-Features per flow: 18
-Prediction horizon: next 3 flows
-Threshold: 0.5
-```
+Observed:
 
-The 18 features are:
+- Prediction = Future Threat Unlikely
+- Probability = 27.56%
+- Prediction code = 0
 
-```text
-Flow Duration
-Total Fwd Packets
-Total Backward Packets
-Total Length of Fwd Packets
-Total Length of Bwd Packets
-Flow Bytes/s
-Flow Packets/s
-Flow IAT Mean
-Fwd Packets/s
-Bwd Packets/s
-ACK Flag Count
-SYN Flag Count
-RST Flag Count
-Average Packet Size
-Init_Win_bytes_forward
-Init_Win_bytes_backward
-Inbound
-Destination Port
-```
+**Result: PASS**
 
-## Test M4-T01 â€” Valid Sequence
+### Threat-Like Sequence
 
-Send a JSON object containing:
+An escalating ten-flow sequence was supplied.
 
-```text
-flow_history = [
-    10 or more flow objects,
-    each containing all 18 required features
-]
-```
+Observed:
 
-Expected:
+- Prediction = Future Threat Likely
+- Probability = 53.11%
+- Prediction code = 1
 
-- successful predictive result,
-- sequence length reported as 10,
-- future-threat probability/result,
-- model information.
+**Result: PASS**
 
-The implementation uses the latest 10 observations when more than 10 are supplied.
+### Invalid Input
 
-## Test M4-T02 â€” Insufficient History
+A sequence containing fewer than ten flow observations was rejected.
 
-Send fewer than 10 flow objects.
+**Result: PASS**
 
-Expected:
+### Experimental Evaluation
 
-```text
-HTTP 400
-At least 10 flow observations are required
-```
+Temporal test split:
 
-## Current Experimental Result
+- Total sequences = 105
+- Normal target = 5
+- Future Threat target = 100
+- Accuracy = 95.24%
+- Precision = 95.24%
+- Recall = 100%
+- F1 Score = 97.56%
+- ROC-AUC = 0.814
 
-The current documented temporal test split contains:
+These metrics are treated as dataset-specific experimental results because the evaluation split is highly imbalanced.
 
-```text
-Test sequences: 105
-Normal target: 5
-Future Threat target: 100
-```
+---
 
-Documented GRU metrics:
+## 7. M5 — Unified Threat Scoring
 
-| Metric | Result |
+M5 combines the outputs of M1–M4 using configurable weights.
+
+### Configured Weights
+
+| Component | Weight |
 |---|---:|
-| Accuracy | 95.24% |
-| Precision | 95.24% |
-| Recall | 100.00% |
-| F1 | 97.56% |
-| ROC-AUC | 0.814 |
+| DDoS | 0.35 |
+| Fingerprint | 0.20 |
+| Behavior | 0.25 |
+| Prediction | 0.20 |
 
-Important: the project explicitly treats these as dataset-specific experimental results because the test window is strongly imbalanced.
+Thresholds:
 
----
+- Low = 25
+- Medium = 50
+- High = 75
+- Critical = 90
 
-# 8. M5 â€” Unified Threat Scoring Testing
+### High-Risk Test
 
-## Endpoint
+Input:
 
-```text
-GET  /unified-score/health
-POST /unified-score
-```
-
-## Test M5-T01 â€” High-Risk Example
-
-Use:
-
-```text
-DDoS        = 90
-Fingerprint = 72
-Behavior    = 85
-Prediction  = 78
-```
-
-PowerShell:
-
-```powershell
-$body = @{
-    ddos_score = 90
-    fingerprint_score = 72
-    behavior_score = 85
-    prediction_score = 78
-} | ConvertTo-Json
-
-Invoke-RestMethod -Uri "http://127.0.0.1:5000/unified-score" -Method Post -ContentType "application/json" -Body $body
-```
-
-Expected:
-
-```text
-Unified Threat Score = 82.75
-Risk Level = High
-Dominant Module = DDoS Detection
-```
+- DDoS = 90
+- Fingerprint = 72
+- Behavior = 85
+- Prediction = 78
 
 Calculation:
 
-```text
-90 Ã— 0.35 = 31.50
-72 Ã— 0.20 = 14.40
-85 Ã— 0.25 = 21.25
-78 Ã— 0.20 = 15.60
+`90×0.35 + 72×0.20 + 85×0.25 + 78×0.20 = 82.75`
 
-Total = 82.75
-```
+Observed:
 
-## Test M5-T02 â€” Invalid Score
+- Unified Threat Score = 82.75
+- Risk Level = High
+- Dominant Module = DDoS Detection
 
-Send a value such as:
+**Result: PASS**
 
-```text
-ddos_score = 150
-```
+### Low-Risk Test
 
-Expected:
+Input:
 
-```text
-HTTP 400
-Score must be between 0 and 100
-```
+- DDoS = 10
+- Fingerprint = 5
+- Behavior = 15
+- Prediction = 20
 
----
+Calculation:
 
-# 9. M6 â€” Explainable AI Testing
+`10×0.35 + 5×0.20 + 15×0.25 + 20×0.20 = 12.25`
 
-## Endpoint
+Observed:
 
-```text
-GET  /explain/health
-POST /explain
-```
+- Unified Threat Score = 12.25
+- Risk Level = Low
+- Dominant Module = Predictive Threat Detection
 
-## Test M6-T01 â€” Explain High-Risk Assessment
+**Result: PASS**
 
-Use the M5 result:
+### Invalid Input
 
-```text
-Unified score = 82.75
-Risk level = High
-DDoS = 90
-Fingerprint = 72
-Behavior = 85
-Prediction = 78
-```
+Missing required component score returned an appropriate validation error.
 
-Expected output contains:
-
-- unified threat score,
-- risk level,
-- dominant module,
-- human-readable summary,
-- per-module explanations,
-- explanation count.
-
-The implementation is explicitly **model-agnostic rule-based interpretation**. It does not claim to be SHAP or LIME feature attribution.
-
-## Test M6-T02 â€” Invalid Score
-
-Provide a score outside 0â€“100.
-
-Expected:
-
-```text
-HTTP 400
-Validation error
-```
+**Result: PASS**
 
 ---
 
-# 10. M7 â€” Controlled Response Testing
+## 8. M6 — Explainable AI
 
-## Endpoint
+M6 provides model-agnostic rule-based explanations based on M1–M5 outputs.
 
-```text
-GET  /response/health
-POST /response
-```
+### High-Risk Test
 
-## Test M7-T01 â€” Low Risk
+Input unified score:
 
-Example:
+82.75 — High
 
-```text
-Unified score = 24
-Risk level = Low
-```
+Observed explanations included:
 
-Expected:
+- DDoS score 90 — Critical severity
+- Behavioral score 85 — High severity
+- Prediction score 78 — High severity
+- Fingerprint score 72 — Medium severity
 
-```text
-Recommended action = Monitor
-Priority = Low
-```
+The response also identified the strongest indicator and summarized why the overall threat level was high.
 
-## Test M7-T02 â€” High Risk
+**Result: PASS**
 
-Example:
+### Low-Risk Test
 
-```text
-Unified score = 82.75
-Risk level = High
-```
+Input unified score:
 
-Expected:
+12.25 — Low
 
-```text
-Recommended action = Rate Limit
-Priority = High
-```
+Observed:
 
-## Test M7-T03 â€” Critical Risk
+- No major threat indicators
+- Explanation count = 0
+- Dominant threat indicator = None
 
-Example:
+**Result: PASS**
 
-```text
-Unified score = 95
-Risk level = Critical
-```
+### Invalid Input
 
-Expected:
+Missing required DDoS score returned an appropriate validation error.
 
-```text
-Recommended action = Temporary Block
-Priority = Critical
-```
-
-## Test M7-T04 â€” Multiple Severe Indicators
-
-Use severe component scores, for example:
-
-```text
-DDoS        >= 90
-Behavior    >= 85
-Prediction  >= 90
-```
-
-Expected:
-
-```text
-Recommended action = Escalate
-Escalation required = true
-```
-
-## Safety Verification
-
-Every M7 response must retain:
-
-```text
-execution_mode = recommendation_only
-automatic_execution = false
-```
-
-Therefore the mini-project does **not** actually:
-
-- block an IP,
-- modify a firewall,
-- rate-limit a live interface,
-- isolate a device,
-- or execute network containment.
-
-This is intentional for the mini-project.
+**Result: PASS**
 
 ---
 
-# 11. Integration Test
+## 9. M7 — Controlled Automated Response
 
-The complete logical pipeline is:
+M7 converts the unified assessment into a recommended security action.
 
-```text
-Network-Flow Input
-       â†“
-M1 DDoS Detection
-       â†“
-M2 Traffic Fingerprinting
-       â†“
-M3 Behavioral Analytics
-       â†“
-M4 Predictive Detection
-       â†“
-M5 Unified Threat Score
-       â†“
-M6 Explainable AI
-       â†“
-M7 Controlled Response Recommendation
-       â†“
-Sentinel AI Dashboard
-```
+### Safety Constraint
 
-A successful integration demonstration should show:
+M7 operates in:
 
-1. M1 produces an attack/benign assessment.
-2. M2 produces a traffic anomaly score.
-3. M3 produces a behavioral risk score.
-4. M4 produces a future-threat prediction.
-5. M5 combines the four scores.
-6. M6 explains the resulting risk.
-7. M7 recommends an appropriate controlled response.
-8. The dashboard displays the resulting security state.
+`recommendation_only`
 
----
+The system does **not** automatically execute firewall rules, IP blocking, network containment, or other real-world security actions.
 
-# 12. API Health Test
+`automatic_execution = false`
 
-Run these endpoints before the demonstration:
+### High-Risk Test
 
-```text
-GET /health
-GET /fingerprint/health
-GET /behavior/health
-GET /predictive/health
-GET /unified-score/health
-GET /explain/health
-GET /response/health
-```
+Input:
 
-Expected state:
+- Unified score = 82.75
+- DDoS = 90
+- Fingerprint = 72
+- Behavior = 85
+- Prediction = 78
 
-```text
-ready
-```
+Observed:
 
-For M7, additionally verify:
+- Recommended Action = Escalate
+- Priority = Critical
+- Escalation Required = true
+- Dominant Module = DDoS Detection
+- Automatic Execution = false
+- Safety Level = Security administrator escalation required
 
-```text
-execution_mode = recommendation_only
-automatic_execution = false
-```
+**Result: PASS**
+
+### Low-Risk Test
+
+Input:
+
+- Unified score = 12.25
+- DDoS = 10
+- Fingerprint = 5
+- Behavior = 15
+- Prediction = 20
+
+Observed:
+
+- Recommended Action = Monitor
+- Priority = Low
+- Escalation Required = false
+- Automatic Execution = false
+- Safety Level = No intervention required
+
+**Result: PASS**
+
+### Invalid Input
+
+Missing required component scores returned validation errors identifying the missing fields.
+
+**Result: PASS**
 
 ---
 
-# 13. Frontend Verification
+## 10. End-to-End Pipeline Validation
 
-The Sentinel AI dashboard should be checked for:
+### Low-Risk Pipeline
 
-- Backend connectivity
-- M1 result display
-- M2 result display
-- M3 result display
-- M4 result display
-- Unified threat score
-- Risk classification
-- Explainable AI output
-- Recommended response
-- Safe recommendation-only M7 state
-- No broken API response rendering
+M1–M4 component scores:
 
-The frontend build should complete successfully with:
+- DDoS = 10
+- Fingerprint = 5
+- Behavior = 15
+- Prediction = 20
 
-```powershell
-npm run build
-```
+Pipeline:
 
----
+`M1–M4 ? M5 ? M6 ? M7`
 
-# 14. Evidence to Capture for Mini-Project Demonstration
+Observed:
 
-For the final mini-project report/PPT, capture screenshots of:
+- M5 = 12.25 — Low
+- M6 = No major threat indicators
+- M7 = Monitor
+- Escalation = false
+- Automatic execution = false
 
-### Screenshot 1 â€” GitHub Repository
+**Result: PASS**
 
-Show:
+### High-Risk Pipeline
 
-- repository name,
-- README,
-- project structure,
-- seven modules.
+M1–M4 component scores:
 
-### Screenshot 2 â€” Sentinel AI Dashboard
+- DDoS = 90
+- Fingerprint = 72
+- Behavior = 85
+- Prediction = 78
 
-Show the overall security dashboard.
+Pipeline:
 
-### Screenshot 3 â€” M1
+`M1–M4 ? M5 ? M6 ? M7`
 
-Show:
+Observed:
 
-```text
-Prediction
-Confidence
-Threat classification
-```
+- M5 = 82.75 — High
+- Dominant module = DDoS Detection
+- M6 = Multiple threat explanations
+- M7 = Escalate
+- Priority = Critical
+- Escalation = true
+- Automatic execution = false
 
-### Screenshot 4 â€” M2
-
-Show:
-
-```text
-Fingerprint score
-Anomaly result
-Feature deviations
-```
-
-### Screenshot 5 â€” M3
-
-Show:
-
-```text
-Behavior score
-Normal/Suspicious/High Risk
-```
-
-### Screenshot 6 â€” M4
-
-Show:
-
-```text
-Future-threat probability
-Prediction result
-Sequence information
-```
-
-### Screenshot 7 â€” M5
-
-Show:
-
-```text
-Unified Threat Score
-Risk Level
-Component Scores
-Dominant Module
-```
-
-### Screenshot 8 â€” M6
-
-Show:
-
-```text
-Explanation
-Dominant security indicator
-Risk factors
-```
-
-### Screenshot 9 â€” M7
-
-Show:
-
-```text
-Recommended Action
-Priority
-Safety Level
-Recommendation-only mode
-```
-
-### Screenshot 10 â€” API Testing
-
-Show successful API responses from the Flask backend.
+**Result: PASS**
 
 ---
 
-# 15. Current Validation Summary
+## 11. Frontend Integration Validation
 
-| Module | Implementation | Validation Evidence |
-|---|---|---|
-| M1 | Random Forest DDoS classifier | Dataset regression + input validation |
-| M2 | Traffic fingerprinting | Accuracy/precision/recall/F1 + validation |
-| M3 | Behavioral analytics | Normal and attack-like sequence tests |
-| M4 | GRU prediction | Temporal test metrics + validation |
-| M5 | Weighted unified scoring | 82.75 high-risk example + validation |
-| M6 | Rule-based explainability | Structured explanation output + validation |
-| M7 | Controlled response | Risk-to-action logic + recommendation-only safety |
+The React/Vite frontend was connected successfully to the Flask backend.
+
+Dashboard verification:
+
+- Backend API = Reachable
+- API status = Connected
+- Modules ready = 7/7
+- System status = ONLINE
+
+### Frontend M1 Test
+
+The documented attack sample was entered through the dashboard.
+
+Observed:
+
+- Prediction = Attack
+- Confidence = 100%
+- Threat Score = 100.00
+- Class Code = 1
+
+This confirms the complete path:
+
+`Frontend ? Flask API ? Random Forest Model ? API Response ? Frontend`
+
+**Result: PASS**
+
+M2–M7 dashboard views were also opened and validated using the corresponding module outputs.
 
 ---
 
-# 16. Important Academic Positioning
+## 12. Evidence Captured
 
-The mini-project should be presented as:
+Screenshots were captured for:
 
-> **An AI-powered multi-layer cybersecurity threat detection and controlled-response recommendation prototype.**
+1. Main Security Dashboard
+2. M1 DDoS Detection
+3. M2 Traffic Fingerprinting
+4. M3 Behavioral Analytics
+5. M4 Predictive Threat Detection
+6. M5 Unified Threat Scoring
+7. M6 Explainable AI
+8. M7 Controlled Response
 
-Do **not** claim that the current mini-project:
-
-- provides universal DDoS detection,
-- identifies physical devices with certainty,
-- predicts every future attack,
-- performs production-grade real-time network defense,
-- uses SHAP/LIME explainability,
-- or automatically blocks real attackers.
-
-The strongest academic story is the **multi-layer architecture and integration of complementary security signals**, backed by measurable module-level validation.
+These screenshots provide visual evidence of the implemented mini-project functionality.
 
 ---
 
-# 17. Next Validation Step
+## 13. Final Validation Summary
 
-The next practical step is to run the backend and execute the API tests above.
+| Area | Result |
+|---|---|
+| Backend startup | PASS |
+| M1 DDoS Detection | PASS |
+| M2 Traffic Fingerprinting | PASS |
+| M3 Behavioral Analytics | PASS |
+| M4 Predictive Threat Detection | PASS |
+| M5 Unified Threat Scoring | PASS |
+| M6 Explainable AI | PASS |
+| M7 Controlled Response | PASS |
+| Invalid input handling | PASS |
+| Low-risk end-to-end pipeline | PASS |
+| High-risk end-to-end pipeline | PASS |
+| Frontend integration | PASS |
+| Dashboard module status | 7/7 READY |
+| Safety constraint validation | PASS |
+| Screenshot evidence | COMPLETE |
 
-Record the actual outputs for:
+---
 
-```text
-M1 â†’ M2 â†’ M3 â†’ M4 â†’ M5 â†’ M6 â†’ M7
-```
+## 14. Academic Scope and Limitations
 
-Then capture the corresponding Sentinel AI dashboard screenshots for the final mini-project report and presentation.
+This mini-project demonstrates a multi-layer AI-assisted cybersecurity analysis pipeline using trained machine-learning models, behavioral analysis, predictive modeling, unified scoring, explainability and controlled response recommendations.
+
+The current mini-project is **not** presented as a production-grade intrusion prevention system.
+
+Specifically:
+
+- The dashboard does not perform live packet capture.
+- M4 uses model-compatible demonstration sequences rather than a live network stream.
+- M7 does not automatically block IP addresses or modify firewall rules.
+- Experimental metrics are dependent on the selected dataset and evaluation procedure.
+- The system should be further validated with real-world traffic and larger datasets before production deployment.
+
+These limitations define the scope of the mini-project and provide a foundation for future major-project expansion.
+
+---
+
+## 15. Future Major-Project Extensions
+
+Potential extensions for the major project include:
+
+- Real-time packet capture
+- Streaming network telemetry
+- Larger and more diverse datasets
+- Online anomaly detection
+- Advanced ensemble models
+- Real-time dashboards
+- Threat intelligence integration
+- Secure automated containment with administrator approval
+- Historical incident storage
+- Alert notification system
+- Model monitoring and drift detection
+- More extensive adversarial testing
