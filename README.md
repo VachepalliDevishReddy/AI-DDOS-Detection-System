@@ -1,8 +1,8 @@
 ﻿# AI-Powered Multi-Layer Cybersecurity Threat Detection System
 
-An AI-powered cybersecurity prototype designed to detect DDoS/attack-like network traffic, identify anomalous traffic patterns, analyze behavioral changes, and provide a foundation for a broader multi-layer cybersecurity threat detection and response framework.
+An AI-powered cybersecurity prototype designed to detect DDoS/attack-like network traffic, identify anomalous traffic patterns, analyze behavioral changes, predict near-future threats, and provide a foundation for a broader multi-layer cybersecurity threat detection and response framework.
 
-The project is being developed in stages. The **current mini-project implementation contains three integrated security modules** with a unified **Sentinel AI** security dashboard. Additional predictive, scoring, explainability, and response modules are planned as part of the major-project extension.
+The project is being developed incrementally. The current mini-project implementation contains **four integrated security modules** with a unified **Sentinel AI** security dashboard. Additional threat-scoring, explainability, and response modules are planned as part of the major-project extension.
 
 ---
 
@@ -13,8 +13,9 @@ The project is being developed in stages. The **current mini-project implementat
 - [Project Objectives](#-project-objectives)
 - [Current Implementation](#-current-implementation)
 - [Module 1 — DDoS Detection](#module-1--ddos-detection)
-- [Module 2 — DeviceTraffic Fingerprinting](#module-2--devicetraffic-fingerprinting)
+- [Module 2 — Device/Traffic Fingerprinting](#module-2--devicetraffic-fingerprinting)
 - [Module 3 — Behavioral Analytics](#module-3--behavioral-analytics)
+- [Module 4 — Predictive Threat Detection](#module-4--predictive-threat-detection)
 - [Sentinel AI Dashboard](#-sentinel-ai-dashboard)
 - [Current System Architecture](#-current-system-architecture)
 - [Current Results](#-current-results)
@@ -39,15 +40,16 @@ Modern networks continuously generate large amounts of traffic, making it diffic
 A cybersecurity system should not only determine whether traffic appears malicious, but should also analyze:
 
 - Traffic characteristics
-- Anomalous traffic behavior
-- Changes in traffic patterns
+- Traffic anomalies
+- Changes in traffic behavior
+- Temporal patterns
 - Potential future threats
 - Evidence behind security decisions
 - Appropriate defensive actions
 
 This project proposes a **multi-layer AI-powered cybersecurity threat detection system** that progressively combines multiple security-analysis techniques.
 
-The current prototype contains three integrated layers:
+The current prototype contains four integrated layers:
 
 ### Layer 1 — DDoS Detection
 
@@ -82,6 +84,18 @@ The resulting behavior classification is:
 - `Suspicious`
 - `High Risk`
 
+### Layer 4 — Predictive Threat Detection
+
+Uses a **GRU-based temporal neural network** to analyze the recent sequence of network flows and estimate whether a threat is likely to occur within the next few flows.
+
+The current predictive model:
+
+- Uses the previous **10 traffic flows**
+- Uses **18 compact traffic features**
+- Predicts threat occurrence within the **next 3 flows**
+- Produces a future-threat probability
+- Uses a threshold of `0.5` for classification
+
 ---
 
 # 🎯 Problem Statement
@@ -108,7 +122,7 @@ Explainable Security Decisions
 Controlled Automated Response
 ```
 
-The current mini-project implements the first three stages.
+The current mini-project implements the first four stages.
 
 ---
 
@@ -119,26 +133,27 @@ The project aims to:
 1. Detect DDoS/attack-like traffic using machine learning.
 2. Analyze traffic characteristics against a benign baseline.
 3. Detect unusual changes in traffic behavior.
-4. Build a modular cybersecurity architecture.
-5. Provide a unified security dashboard.
-6. Produce evidence that can be used for future threat scoring.
-7. Extend the system toward predictive threat detection.
-8. Add explainable AI capabilities.
-9. Develop controlled automated response mechanisms.
-10. Eventually support real-time network traffic analysis.
+4. Analyze temporal traffic sequences.
+5. Predict whether a near-future threat is likely.
+6. Build a modular cybersecurity architecture.
+7. Provide a unified security dashboard.
+8. Produce evidence that can be used for future threat scoring.
+9. Add explainable AI capabilities.
+10. Develop controlled automated response mechanisms.
+11. Eventually support real-time network traffic analysis.
 
 ---
 
 # 🛡️ Current Implementation
 
-The current mini-project contains **three implemented and integrated modules**.
+The current mini-project contains **four implemented and integrated modules**.
 
 | Module | Function | Status |
 |---|---|---|
 | Module 1 | DDoS Detection | ✅ Implemented |
 | Module 2 | Device/Traffic Fingerprinting | ✅ Implemented |
 | Module 3 | Behavioral Analytics | ✅ Implemented |
-| Module 4 | Predictive Threat Detection | 🔜 Planned |
+| Module 4 | Predictive Threat Detection | ✅ Implemented |
 | Module 5 | Unified Threat Scoring | 🔜 Planned |
 | Module 6 | Explainable AI | 🔜 Planned |
 | Module 7 | Automated Response | 🔜 Planned |
@@ -153,7 +168,7 @@ The first module uses machine learning to classify network-flow traffic as benig
 
 The current model is a **Random Forest Classifier trained specifically on five network-flow features**.
 
-### Features
+## Features
 
 The model currently uses:
 
@@ -213,7 +228,7 @@ Syn    : 392
 Total  : 784
 ```
 
-The `Flow Packets/s` feature contained infinite values in some records.
+The `Flow Packets/s` feature contained invalid infinite values in some records.
 
 After removing invalid rows:
 
@@ -258,7 +273,7 @@ It uses seven network-flow characteristics:
 
 ## Baseline
 
-The module constructs a benign baseline using statistical characteristics such as:
+The module uses benign traffic statistics including:
 
 - Median
 - First quartile
@@ -279,7 +294,7 @@ Threshold: 38
 
 The score increases as traffic deviates further from the benign baseline.
 
-The `Flow Packets/s` feature also receives logarithmic tail amplification to better represent extreme traffic-rate deviations.
+The `Flow Packets/s` feature also receives tail amplification to better represent extreme traffic-rate deviations.
 
 ## Important Scope
 
@@ -344,13 +359,173 @@ HIGH_RISK_THRESHOLD = 75
 
 ---
 
+# Module 4 — Predictive Threat Detection
+
+## Purpose
+
+The fourth module estimates whether recent traffic behavior is likely to become a threat in the near future.
+
+Unlike Modules 1–3, which primarily evaluate the current observation or recent behavioral evidence, Module 4 explicitly models **temporal traffic sequences**.
+
+## Model
+
+The current implementation uses a:
+
+```text
+GRU — Gated Recurrent Unit
+```
+
+The model analyzes:
+
+```text
+Previous 10 flows
+        ↓
+GRU temporal model
+        ↓
+Future threat probability
+        ↓
+Threat likely / Threat unlikely
+```
+
+## Prediction Target
+
+The model predicts whether **any threat occurs within the next 3 flows**.
+
+The target is defined as:
+
+```text
+1 → At least one SYN/attack flow occurs in the next 3 flows
+0 → All next 3 flows are BENIGN
+```
+
+This makes the module a short-horizon predictive component rather than another current-flow classifier.
+
+## Features
+
+The model uses 18 compact network-flow features:
+
+```text
+Flow Duration
+Total Fwd Packets
+Total Backward Packets
+Total Length of Fwd Packets
+Total Length of Bwd Packets
+Flow Bytes/s
+Flow Packets/s
+Flow IAT Mean
+Fwd Packets/s
+Bwd Packets/s
+ACK Flag Count
+SYN Flag Count
+RST Flag Count
+Average Packet Size
+Init_Win_bytes_forward
+Init_Win_bytes_backward
+Inbound
+Destination Port
+```
+
+The target label is **not** used as an input feature.
+
+## Model Artifacts
+
+```text
+miniproject/backend/predictive_module.py
+miniproject/backend/predictive_threat_gru.pt
+miniproject/backend/predictive_threat_scaler.pkl
+miniproject/backend/predictive_threat_metrics.json
+miniproject/backend/train_predictive_model.py
+```
+
+## Configuration
+
+```text
+Sequence Length      : 10 flows
+Prediction Horizon   : 3 flows
+Model                : GRU
+Hidden Size          : 32
+GRU Layers           : 1
+Prediction Threshold : 0.5
+```
+
+A `StandardScaler` is fitted on the training data and reused during inference.
+
+## Evaluation
+
+The temporal experiment used a chronological train/validation/test split.
+
+Test-set results:
+
+```text
+Accuracy  : 95.24%
+Precision : 95.24%
+Recall    : 100.00%
+F1 Score  : 97.56%
+ROC-AUC   : 0.814
+```
+
+Test confusion matrix:
+
+```text
+[[0, 5],
+ [0, 100]]
+```
+
+The test target distribution was strongly imbalanced:
+
+```text
+Normal        : 5
+Future Threat : 100
+```
+
+The GRU therefore predicted every test sample as future-threat in this particular test window.
+
+A persistence baseline was also evaluated:
+
+```text
+Accuracy  : 86.09%
+Precision : 98.94%
+Recall    : 86.11%
+F1 Score  : 92.08%
+ROC-AUC    : 0.859
+```
+
+Therefore, the reported `95.24%` accuracy is **dataset- and split-specific** and should not be presented as proof of general predictive performance.
+
+The ROC-AUC and class distribution are important when interpreting this experiment.
+
+## Current Inference
+
+The predictive API accepts a sequence of at least 10 flow observations and returns:
+
+```text
+Future Threat Likely
+```
+
+or:
+
+```text
+Future Threat Unlikely
+```
+
+along with:
+
+- Future-threat probability
+- Prediction threshold
+- Prediction horizon
+- Sequence length
+- Model version
+- Features used
+
+---
+
 # 🖥️ Sentinel AI Dashboard
 
 The project includes a unified security dashboard called **Sentinel AI**.
 
 The dashboard provides a SOC-style interface for interacting with the implemented modules.
 
-Current dashboard capabilities include:
+Current dashboard/backend capabilities include:
 
 - Security overview
 - System/API status
@@ -358,6 +533,7 @@ Current dashboard capabilities include:
 - DDoS detection interface
 - Traffic fingerprinting interface
 - Behavioral analytics interface
+- Predictive threat detection backend
 - Detection results
 - Evidence visualization
 - Module readiness indicators
@@ -368,8 +544,8 @@ Current module status:
 Module 1 — DDoS Detection          READY
 Module 2 — Traffic Fingerprinting  READY
 Module 3 — Behavioral Analytics    READY
+Module 4 — Predictive Detection    READY
 
-Module 4 — Predictive Detection    PLANNED
 Module 5 — Unified Threat Scoring  PLANNED
 Module 6 — Explainable AI          PLANNED
 Module 7 — Automated Response      PLANNED
@@ -390,18 +566,26 @@ The current mini-project follows a Flask backend + React frontend architecture.
                          ▼
                     Flask API
                          │
-          ┌──────────────┼──────────────┐
-          │              │              │
-          ▼              ▼              ▼
-    DDoS Detection   Fingerprinting   Behavioral
-       Module 1        Module 2       Module 3
-          │              │              │
-          ▼              ▼              ▼
-     ML Prediction    Anomaly Score   Behavior Score
-          │              │              │
-          └──────────────┼──────────────┘
+       ┌─────────────────┼─────────────────┐
+       │                 │                 │
+       ▼                 ▼                 ▼
+ DDoS Detection    Fingerprinting     Behavioral
+    Module 1          Module 2          Module 3
+       │                 │                 │
+       ▼                 ▼                 ▼
+  ML Prediction     Anomaly Score    Behavior Score
+       │                 │                 │
+       └─────────────────┼─────────────────┘
+                         │
                          ▼
-                  Security Dashboard
+                 Predictive Module 4
+                         │
+                         ▼
+                  Future Threat
+                    Probability
+                         │
+                         ▼
+                 Security Dashboard
 ```
 
 The current prototype uses manually supplied feature values and traffic histories.
@@ -412,9 +596,9 @@ It does **not yet perform live packet capture or automatic network-flow extracti
 
 # 📊 Current Results
 
-The implemented modules have been tested individually and through the integrated backend/dashboard flow.
+The implemented modules have been tested individually and through the integrated Flask backend.
 
-### Module 1
+## Module 1
 
 The five-feature Random Forest model successfully handles:
 
@@ -425,9 +609,17 @@ The five-feature Random Forest model successfully handles:
 - NaN values
 - Infinite values
 
-### Module 2
+The current holdout evaluation achieved:
 
-Validated against benign and attack-like traffic.
+```text
+Accuracy : 100%
+```
+
+on the evaluated split.
+
+This result is dataset-specific and does not guarantee real-world performance.
+
+## Module 2
 
 Previously evaluated prototype performance:
 
@@ -449,7 +641,7 @@ TP = 117
 
 These results describe the evaluated prototype dataset and should not be treated as universal real-world performance.
 
-### Module 3
+## Module 3
 
 Normal traffic history:
 
@@ -477,6 +669,21 @@ Behavior Score: 100
 Classification: High Risk
 ```
 
+## Module 4
+
+The GRU predictive model was successfully trained, saved, loaded by the Flask backend, and tested through the predictive API.
+
+Example inference:
+
+```text
+Flows received            : 10
+Prediction horizon        : 3 flows
+Future-threat probability : 43.24%
+Classification             : Future Threat Unlikely
+Model                      : GRU
+Model version              : GRU-v1
+```
+
 ---
 
 # 🧰 Technology Stack
@@ -493,15 +700,19 @@ Classification: High Risk
 - Python
 - Flask
 - Flask-CORS
-- scikit-learn
-- NumPy
 - Pandas
+- NumPy
+- Joblib
 
 ## Machine Learning
 
+- scikit-learn
 - Random Forest
 - Statistical anomaly detection
 - Behavioral trend analysis
+- PyTorch
+- GRU neural network
+- StandardScaler
 
 ## Development
 
@@ -516,19 +727,25 @@ Classification: High Risk
 
 The project uses network-flow data derived from cybersecurity/DDoS traffic datasets.
 
-The local dataset directory contains the working datasets used for experimentation and model development.
+The current working dataset contains:
 
-Large raw datasets are intentionally **excluded from Git tracking**.
+```text
+784 rows
+88 columns
 
-The repository therefore does not require committing multi-gigabyte CSV files.
+BENIGN : 392
+Syn    : 392
+```
 
-The current prototype model uses:
+The local dataset is:
 
 ```text
 miniproject/dataset/balanced_syn.csv
 ```
 
-for the five-feature DDoS detection experiment.
+Large/raw datasets are intentionally **excluded from Git tracking**.
+
+The dataset is used locally for experimentation, model training, validation, and evaluation.
 
 ---
 
@@ -547,7 +764,13 @@ AI-DDOS-Detection-System/
 │   │   ├── ddos_rf_model_5feature.pkl
 │   │   ├── train_ddos_5feature_model.py
 │   │   ├── fingerprint_module.py
-│   │   └── behavioral_module.py
+│   │   ├── behavioral_module.py
+│   │   │
+│   │   ├── predictive_module.py
+│   │   ├── predictive_threat_gru.pt
+│   │   ├── predictive_threat_metrics.json
+│   │   ├── predictive_threat_scaler.pkl
+│   │   └── train_predictive_model.py
 │   │
 │   ├── dataset/
 │   │   └── balanced_syn.csv
@@ -575,7 +798,7 @@ AI-DDOS-Detection-System/
 
 # 🔌 API Documentation
 
-The Flask backend currently exposes endpoints for the implemented modules.
+The Flask backend currently exposes endpoints for Modules 1–4.
 
 ## Health Check
 
@@ -583,7 +806,7 @@ The Flask backend currently exposes endpoints for the implemented modules.
 GET /health
 ```
 
-Returns the backend and active DDoS model status.
+Returns the backend and active module status.
 
 ## DDoS Prediction
 
@@ -593,7 +816,7 @@ POST /predict
 
 Accepts the five active DDoS model features and returns the predicted class and confidence.
 
-## Active Model Features
+## Active DDoS Model Features
 
 ```http
 GET /predict/features
@@ -601,9 +824,37 @@ GET /predict/features
 
 Returns the features expected by the current DDoS detection model.
 
+## DDoS Sample Prediction
+
+```http
+POST /predict/sample
+```
+
+Runs prediction on a supplied sample.
+
+## Multiple DDoS Samples
+
+```http
+POST /predict/samples
+```
+
+Runs prediction on multiple samples.
+
 ## Traffic Fingerprinting
 
-The fingerprinting module provides traffic-anomaly analysis using the configured baseline.
+```http
+POST /fingerprint
+```
+
+Analyzes traffic against the benign fingerprint baseline.
+
+## Fingerprinting Health
+
+```http
+GET /fingerprint/health
+```
+
+Returns the readiness/status of the fingerprinting module.
 
 ## Behavioral Analytics
 
@@ -621,6 +872,30 @@ GET /behavior/health
 
 Returns the readiness/status of the behavioral analytics module.
 
+## Predictive Threat Detection
+
+```http
+POST /predictive
+```
+
+Accepts a sequence of at least 10 traffic-flow observations and returns the predicted future-threat probability.
+
+## Predictive Health
+
+```http
+GET /predictive/health
+```
+
+Returns the status of the GRU model and scaler.
+
+## Metrics
+
+```http
+GET /metrics
+```
+
+Returns backend/module metrics exposed by the current API.
+
 ---
 
 # ▶️ Running the Project
@@ -635,9 +910,11 @@ From the project root:
 
 ## 2. Start the backend
 
+From the project root:
+
 ```powershell
 cd miniproject\backend
-python app.py
+..\..\.venv\Scripts\python.exe app.py
 ```
 
 The Flask API runs on:
@@ -645,6 +922,8 @@ The Flask API runs on:
 ```text
 http://localhost:5000
 ```
+
+Using the project virtual-environment interpreter is recommended because the predictive module requires PyTorch.
 
 ## 3. Start the frontend
 
@@ -655,7 +934,7 @@ cd miniproject\frontend
 npm run dev
 ```
 
-The React/Vite development server runs on:
+The React/Vite development server normally runs on:
 
 ```text
 http://localhost:5173
@@ -674,39 +953,26 @@ Current limitations include:
 - Network traffic is not captured directly from a live interface.
 - Flow features are currently supplied through the prototype interface/API.
 - Automatic packet-to-flow feature extraction is not implemented yet.
-- Module 4 predictive threat detection is not implemented yet.
+- The DDoS classifier currently focuses on the evaluated BENIGN/SYN traffic classes.
+- Module 4 predictive performance is based on a limited temporal experiment.
+- The Module 4 test window has strong class imbalance.
+- The predictive model should not be interpreted as a guarantee of future attack detection in real-world traffic.
 - Unified threat scoring is not implemented yet.
 - Explainable AI integration is not implemented yet.
 - Automated response/enforcement is not implemented yet.
-- The current DDoS model is trained on a limited experimental dataset.
 - Dataset-based evaluation does not guarantee real-world performance.
 - Module 2 provides traffic-behavior fingerprinting rather than guaranteed physical-device identification.
+- Live monitoring is not currently implemented.
 
 ---
 
 # 🔮 Future Development
 
-The next stages extend the three-module prototype into a complete seven-module cybersecurity framework.
-
-## Module 4 — Predictive Threat Detection
-
-Goal:
-
-> Determine whether recent traffic behavior is likely to become a threat in the near future.
-
-The planned module will use temporal machine-learning techniques such as:
-
-- LSTM
-- GRU
-- Transformer-based sequence models
-
-The final approach will be selected after examining the available temporal structure and avoiding data leakage.
-
----
+The next stages extend the four-module prototype into a complete seven-module cybersecurity framework.
 
 ## Module 5 — Unified Threat Scoring
 
-The system will combine evidence from multiple modules:
+The system will combine evidence from:
 
 ```text
 DDoS Detection
@@ -782,13 +1048,13 @@ The planned architecture is:
 
 ```text
 Live Network Interface
-          ↓
+         ↓
 Packet Capture
-          ↓
+         ↓
 Automatic Flow Generation
-          ↓
+         ↓
 Automatic Feature Extraction
-          ↓
+         ↓
 ┌─────────────────────────────────────┐
 │        Security Analysis Layer      │
 │                                     │
@@ -800,15 +1066,15 @@ Automatic Feature Extraction
 │ Module 6 — Explainable AI           │
 │ Module 7 — Automated Response       │
 └─────────────────────────────────────┘
-          ↓
+         ↓
 Unified Threat Assessment
-          ↓
+         ↓
 Real-Time Sentinel AI Dashboard
-          ↓
+         ↓
 Controlled / Automated Response
 ```
 
-This architecture separates the current prototype from the future live-network implementation.
+This architecture separates the current dataset-driven prototype from the future live-network implementation.
 
 ---
 
@@ -819,7 +1085,7 @@ This architecture separates the current prototype from the future live-network i
 | DDoS Detection | ✅ | ✅ |
 | Traffic Fingerprinting | ✅ | ✅ |
 | Behavioral Analytics | ✅ | ✅ |
-| Predictive Detection | Planned | ✅ |
+| Predictive Detection | ✅ | ✅ |
 | Unified Threat Score | Planned | ✅ |
 | Explainable AI | Planned | ✅ |
 | Automated Response | Planned | ✅ |
@@ -835,12 +1101,15 @@ This architecture separates the current prototype from the future live-network i
 # 👥 Team
 
 ### Vachepalli Devish Reddy
+
 24MPCS / CSE
 
 ### Chagarla Usha Sri
+
 24MPCS / CSE
 
 ### Pothuganti Venkata Sai Athresh
+
 24MPCS / CSE
 
 ---
@@ -857,4 +1126,4 @@ the system aims to answer:
 
 > **"What is happening, how abnormal is it, how is the behavior changing, is it likely to become a threat, why does the system believe that, and what should be done?"**
 
-The current three-module Sentinel AI prototype establishes the foundation for that seven-layer cybersecurity architecture.
+The current four-module Sentinel AI prototype establishes the foundation for that seven-layer cybersecurity architecture.
