@@ -68,8 +68,7 @@ const modules = [
     id: 7,
     name: 'Automated Response',
     icon: Zap,
-    accent: 'green',
-    status: 'planned'
+    accent: 'green'
   }
 ];
 
@@ -350,6 +349,11 @@ function App() {
   ] = useState(null);
 
   const [
+    responseResult,
+    setResponseResult
+  ] = useState(null);
+
+  const [
     featureLoading,
     setFeatureLoading
   ] = useState(true);
@@ -382,6 +386,11 @@ function App() {
     setExplainLoading
   ] = useState(false);
 
+  const [
+    responseLoading,
+    setResponseLoading
+  ] = useState(false);
+
   const [error, setError] =
     useState(null);
 
@@ -411,6 +420,11 @@ function App() {
   ] = useState(null);
 
   const [
+    responseError,
+    setResponseError
+  ] = useState(null);
+
+  const [
     featureError,
     setFeatureError
   ] = useState(null);
@@ -425,7 +439,8 @@ function App() {
     behavior: 'checking',
     predictive: 'checking',
     unified: 'checking',
-    explainable: 'checking'
+    explainable: 'checking',
+    response: 'checking'
   });
 
   const [
@@ -464,6 +479,10 @@ function App() {
           axios.get(
             API_URL +
               '/explain/health'
+          ),
+          axios.get(
+            API_URL +
+              '/response/health'
           )
         ]);
 
@@ -486,6 +505,9 @@ function App() {
 
       const explainResponse =
         requests[5];
+
+      const responseHealthResponse =
+        requests[6];
 
       setModuleHealth({
         api:
@@ -538,6 +560,14 @@ function App() {
           explainResponse.status ===
             'fulfilled' &&
           explainResponse.value
+            .data?.status === 'ready'
+            ? 'ready'
+            : 'unavailable',
+
+        response:
+          responseHealthResponse.status ===
+            'fulfilled' &&
+          responseHealthResponse.value
             .data?.status === 'ready'
             ? 'ready'
             : 'unavailable'
@@ -1149,6 +1179,98 @@ function App() {
       );
     };
 
+  const handleAutomatedResponse =
+    async () => {
+      setResponseLoading(true);
+      setResponseError(null);
+      setResponseResult(null);
+
+      try {
+        if (!unifiedResult) {
+          throw new Error(
+            'Build the unified assessment before generating the automated response.'
+          );
+        }
+
+        const scores = {
+          ddos_score:
+            calculateDdosThreatScore(),
+          fingerprint_score:
+            Number(
+              fingerprintResult?.anomaly_score
+            ),
+          behavior_score:
+            Number(
+              behaviorResult?.behavior_score
+            ),
+          prediction_score:
+            Number(
+              predictiveResult?.future_threat_probability
+            )
+        };
+
+        if (
+          !Object.values(scores).every(
+            value => Number.isFinite(value)
+          )
+        ) {
+          throw new Error(
+            'M1–M4 scores are required before generating the response recommendation.'
+          );
+        }
+
+        const response =
+          await axios.post(
+            API_URL + '/response',
+            {
+              unified_threat_score:
+                Number(
+                  unifiedResult.unified_threat_score
+                ),
+              risk_level:
+                unifiedResult.risk_level,
+              ...scores,
+              dominant_module:
+                unifiedResult.dominant_risk_module ||
+                '',
+              explanation_summary:
+                explanationResult?.summary ||
+                'Response recommendation generated from the unified threat assessment.'
+            }
+          );
+
+        const result =
+          response.data?.results?.[0] ||
+          response.data;
+
+        if (
+          response.data?.status !== 'success' ||
+          !result ||
+          !result.recommended_action
+        ) {
+          console.error(
+            'M7 response received:',
+            response.data
+          );
+
+          throw new Error(
+            'Invalid automated response result.'
+          );
+        }
+
+        setResponseResult(result);
+      } catch (err) {
+        setResponseError(
+          err.response?.data?.message ||
+            err.response?.data?.error ||
+            err.message ||
+            'Automated response analysis failed.'
+        );
+      } finally {
+        setResponseLoading(false);
+      }
+    };
+
   const moduleStatuses = {
     1: moduleHealth.ddos,
     2: moduleHealth.fingerprint,
@@ -1156,7 +1278,7 @@ function App() {
     4: moduleHealth.predictive,
     5: moduleHealth.unified,
     6: moduleHealth.explainable,
-    7: 'planned'
+    7: moduleHealth.response
   };
 
   const readyCount =
@@ -1477,8 +1599,9 @@ function App() {
                 combining detection,
                 traffic fingerprinting,
                 behavior, prediction,
-                unified scoring and
-                explainable AI.
+                unified scoring,
+                explainable AI and
+                controlled response.
               </p>
             </div>
 
@@ -1499,7 +1622,7 @@ function App() {
 
               <small>
                 {unifiedResult
-                  ? 'Based on unified M1–M4 assessment'
+                  ? 'Based on unified M1–M5 assessment'
                   : 'Based on available module results'}
               </small>
             </div>
@@ -1866,7 +1989,9 @@ function App() {
                   behavioral and
                   predictive scores
                   into one 0–100
-                  risk assessment.
+                  risk assessment. M7 then
+                  recommends a controlled
+                  response.
                 </span>
               </div>
             </div>
@@ -3083,35 +3208,258 @@ function App() {
               accent="green"
               kicker="RESPONSE AUTOMATION"
               title="Automated Response"
-              description="Controlled response actions are the next development phase."
-              planned
+              description="Evaluate the unified threat assessment and recommend a controlled security response."
+              status={moduleHealth.response}
             />
 
-            <div className="future-card">
-              <div className="future-icon green">
-                <Zap size={28} />
-              </div>
+            <div className="module-layout">
+              <div className="form-panel">
+                <PanelTitle
+                  title="Response Decision"
+                  sub="Controlled, recommendation-only action layer"
+                  icon={
+                    <Zap
+                      size={19}
+                    />
+                  }
+                />
 
-              <div>
-                <h3>
-                  Module 7 is planned
-                </h3>
-
-                <p>
-                  Future versions can
-                  use the unified risk
-                  level and explainable
-                  indicators to
-                  recommend or execute
-                  controlled response
-                  actions such as
-                  alerting, rate
-                  limiting, temporary
-                  blocking or
-                  escalation.
+                <p className="feature-form-intro">
+                  M7 uses the M5 unified threat score and M6 security explanation to recommend a controlled response. No firewall rule, IP block or network action is executed by this module.
                 </p>
+
+                <div className="prediction-details">
+                  <ScorePreview
+                    label="Unified Score"
+                    value={
+                      unifiedResult?.unified_threat_score
+                    }
+                  />
+
+                  <div className="prediction-detail">
+                    <span>
+                      Risk Level
+                    </span>
+                    <strong>
+                      {unifiedResult?.risk_level || '--'}
+                    </strong>
+                  </div>
+
+                  <div className="prediction-detail">
+                    <span>
+                      M6 Explanation
+                    </span>
+                    <strong>
+                      {explanationResult
+                        ? 'Available'
+                        : 'Awaiting M6'}
+                    </strong>
+                  </div>
+                </div>
+
+                {responseError && (
+                  <div className="error-box">
+                    {responseError}
+                  </div>
+                )}
+
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={
+                    handleAutomatedResponse
+                  }
+                  disabled={
+                    responseLoading ||
+                    !unifiedResult ||
+                    moduleHealth.response !== 'ready'
+                  }
+                >
+                  {responseLoading ? (
+                    <RefreshCw
+                      className="spin"
+                      size={18}
+                    />
+                  ) : (
+                    <Zap
+                      size={18}
+                    />
+                  )}
+
+                  {responseLoading
+                    ? 'Evaluating...'
+                    : 'Generate Response Recommendation'}
+                </button>
+
+                <small className="form-footnote">
+                  Requires a successful M5 unified assessment. M6 explanation is included when available.
+                </small>
               </div>
+
+              <ResultPanel
+                title="Response Decision"
+                sub="Latest Module 7 recommendation"
+              >
+                {responseResult ? (
+                  <>
+                    <ResultState
+                      type={
+                        responseResult.priority === 'Critical'
+                          ? 'danger'
+                          : responseResult.priority === 'High'
+                            ? 'warning'
+                            : 'safe'
+                      }
+                      icon={
+                        responseResult.recommended_action === 'Monitor' ? (
+                          <ShieldCheck
+                            size={36}
+                          />
+                        ) : (
+                          <Zap
+                            size={36}
+                          />
+                        )
+                      }
+                      label="Recommended Action"
+                      value={
+                        responseResult.recommended_action
+                      }
+                      sub={
+                        responseResult.priority +
+                        ' Priority'
+                      }
+                    />
+
+                    <div className="prediction-details">
+                      <div className="prediction-detail">
+                        <span>
+                          Safety Level
+                        </span>
+                        <strong>
+                          {responseResult.safety_level}
+                        </strong>
+                      </div>
+
+                      <div className="prediction-detail">
+                        <span>
+                          Escalation
+                        </span>
+                        <strong>
+                          {responseResult.escalation_required
+                            ? 'Required'
+                            : 'Not required'}
+                        </strong>
+                      </div>
+
+                      <div className="prediction-detail">
+                        <span>
+                          Execution
+                        </span>
+                        <strong>
+                          Recommendation only
+                        </strong>
+                      </div>
+                    </div>
+                  </>
+                ) : (
+                  <EmptyState
+                    icon={
+                      <Zap
+                        size={28}
+                      />
+                    }
+                    title="Awaiting response decision"
+                    text="Build the M5 unified assessment, then generate the controlled M7 recommendation."
+                  />
+                )}
+              </ResultPanel>
             </div>
+
+            {responseResult && (
+              <div className="detail-card">
+                <div className="detail-card-heading">
+                  <h3>
+                    Response Evidence
+                  </h3>
+                  <span>
+                    Controlled security action details
+                  </span>
+                </div>
+
+                <div className="behavior-metrics">
+                  <div className="behavior-metric">
+                    <span>
+                      Action Description
+                    </span>
+                    <strong>
+                      {responseResult.action_description}
+                    </strong>
+                  </div>
+
+                  <div className="behavior-metric">
+                    <span>
+                      Dominant Module
+                    </span>
+                    <strong>
+                      {responseResult.dominant_module || '--'}
+                    </strong>
+                  </div>
+
+                  <div className="behavior-metric">
+                    <span>
+                      Automatic Execution
+                    </span>
+                    <strong>
+                      {responseResult.automatic_execution ? 'Enabled' : 'Disabled'}
+                    </strong>
+                  </div>
+
+                  <div className="behavior-metric">
+                    <span>
+                      Execution Mode
+                    </span>
+                    <strong>
+                      {responseResult.execution_mode}
+                    </strong>
+                  </div>
+                </div>
+
+                {responseResult.escalation_reasons?.length > 0 && (
+                  <div className="explanation-list">
+                    {responseResult.escalation_reasons.map(
+                      reason => (
+                        <div
+                          className="explanation-item"
+                          key={reason}
+                        >
+                          <div className="explanation-item-top">
+                            <strong>
+                              Escalation Reason
+                            </strong>
+                            <span>
+                              Critical
+                            </span>
+                          </div>
+                          <p>
+                            {reason}
+                          </p>
+                        </div>
+                      )
+                    )}
+                  </div>
+                )}
+
+                <div className="assessment-note">
+                  <AlertTriangle
+                    size={15}
+                  />
+                  <span>
+                    Recommendation only: M7 does not perform real network blocking or other automatic containment.
+                  </span>
+                </div>
+              </div>
+            )}
           </section>
 
           <footer className="footer">
@@ -3130,7 +3478,7 @@ function App() {
             <span>
               Mini-project prototype ·{' '}
               {readyCount}/7 modules
-              ready · M7 planned
+              ready · M7 recommendation-only
             </span>
           </footer>
         </div>

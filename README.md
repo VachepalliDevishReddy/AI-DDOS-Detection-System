@@ -10,10 +10,11 @@ The current mini-project implements:
 4. **Predictive Threat Detection**
 5. **Unified Threat Scoring**
 6. **Explainable AI**
+7. **Controlled Automated Response**
 
 The system exposes these capabilities through a **Flask REST API** and a **Sentinel AI React dashboard**.
 
-Controlled automated response is planned as the next major-project extension.
+Explainable AI and controlled automated response are now implemented as recommendation-oriented security layers.
 
 ---
 
@@ -29,6 +30,7 @@ Controlled automated response is planned as the next major-project extension.
 - [Module 4 — Predictive Threat Detection](#module-4--predictive-threat-detection)
 - [Module 5 — Unified Threat Scoring](#module-5--unified-threat-scoring)
 - [Module 6 — Explainable AI](#module-6--explainable-ai)
+- [Module 7 — Controlled Automated Response](#module-7--controlled-automated-response)
 - [Sentinel AI Dashboard](#-sentinel-ai-dashboard)
 - [Current System Architecture](#-current-system-architecture)
 - [Current Results](#-current-results)
@@ -62,7 +64,7 @@ A robust cybersecurity architecture should combine multiple forms of evidence, i
 
 This project develops a modular **AI-powered multi-layer cybersecurity threat detection system** in which each module has a specific responsibility.
 
-The current mini-project contains **six implemented security-analysis layers**, including a unified threat-scoring layer and a model-agnostic explainability layer.
+The current mini-project contains **seven integrated security layers**, covering detection, traffic analysis, prediction, scoring, explainability and controlled response.
 
 ### Layer 1 — DDoS Detection
 
@@ -134,23 +136,6 @@ It produces:
 
 > **Important:** M5 currently receives the outputs of M1–M4 as scoring inputs. It does not independently execute the four upstream modules.
 
-### Layer 6 — Explainable AI
-
-M6 converts the outputs of M1–M5 into human-readable security reasoning.
-
-The current implementation is intentionally **model-agnostic and rule-based** rather than using SHAP or LIME.
-
-It produces:
-
-- Overall risk summary
-- Module-level explanations
-- Severity labels
-- Score-based security reasons
-- Dominant contributing module
-- Human-readable interpretation of the unified assessment
-
-> **Important:** M6 explains the upstream security scores and does not modify the underlying model predictions.
-
 ---
 
 # 🎯 Problem Statement
@@ -186,7 +171,7 @@ Future Explainable AI
 Future Controlled Response
 ```
 
-The first six layers are currently implemented.
+The seven security layers are currently implemented, with M7 operating in recommendation-only mode.
 
 ---
 
@@ -216,13 +201,9 @@ Fuse the outputs of Modules 1–4 into a unified threat score.
 
 Expose the analysis through REST APIs and the Sentinel AI dashboard.
 
-### Objective 7 — Explain security decisions
+### Objective 7 — Extend toward explainable security
 
-Translate the unified threat assessment into human-readable, model-agnostic security explanations.
-
-### Objective 8 — Prepare controlled response
-
-Provide the architecture needed for future automated defensive actions.
+Prepare the architecture for future explainable AI and controlled automated response.
 
 ---
 
@@ -236,7 +217,7 @@ Provide the architecture needed for future automated defensive actions.
 | M4 — Predictive Threat Detection | Near-future threat prediction | ✅ Implemented |
 | M5 — Unified Threat Scoring | Multi-signal threat assessment | ✅ Implemented |
 | M6 — Explainable AI | Explain security decisions | ✅ Implemented |
-| M7 — Automated Response | Controlled defensive actions | ⏳ Planned |
+| M7 — Automated Response | Controlled response recommendations | ✅ Implemented |
 
 ---
 
@@ -723,75 +704,43 @@ Invalid scores are rejected rather than silently accepted.
 
 ---
 
-
----
-
 # 🧠 Module 6 — Explainable AI
 
 ## Purpose
 
-M6 translates the unified threat assessment into human-readable security reasoning.
+M6 translates the upstream security assessment into human-readable evidence. It explains:
 
-The module is designed to answer:
+- The unified threat score
+- The assigned risk level
+- The strongest contributing module
+- Important upstream indicators
+- Why the current risk classification was assigned
 
-> **Why was this traffic assigned this risk level?**
+### Method
 
-It interprets the upstream evidence from:
-
-- M1 — DDoS Detection
-- M2 — Traffic Fingerprinting
-- M3 — Behavioral Analytics
-- M4 — Predictive Threat Detection
-- M5 — Unified Threat Scoring
-
-### Explanation Method
-
-The current implementation uses:
-
-```text
-Model-agnostic rule-based interpretation
-```
-
-It does **not** claim to use SHAP, LIME, or model-internal feature attribution.
+The current implementation uses **model-agnostic rule-based interpretation**. It is intentionally not presented as SHAP, LIME, or neural-network feature attribution.
 
 ### Inputs
 
-M6 accepts:
+M6 interprets the M5 assessment together with the component scores from:
 
 ```text
-Unified Threat Score
-Risk Level
-DDoS Score
-Fingerprint Score
-Behavior Score
-Prediction Score
+M1 DDoS
+M2 Fingerprinting
+M3 Behavioral Analytics
+M4 Predictive Detection
+M5 Unified Threat Score
 ```
 
-Each upstream score is validated to remain within:
+### Output
 
-```text
-0 – 100
-```
+The module produces:
 
-### Outputs
-
-The explanation engine produces:
-
-- Human-readable risk summary
-- Module-level explanations
+- Human-readable explanation summary
+- Per-module explanations
 - Severity labels
-- Module scores
-- Dominant contributing module
-- Security indicators identified from the upstream evidence
-
-Example high-risk interpretation:
-
-```text
-DDoS Detection     → Critical
-Behavioral Analytics → High
-Predictive Detection → High
-Traffic Fingerprinting → Medium
-```
+- Dominant module
+- Risk context
 
 ### Implementation
 
@@ -806,18 +755,76 @@ POST /explain
 GET  /explain/health
 ```
 
-### Validation
+### Important Limitation
 
-The module validates:
+M6 provides rule-based security interpretation rather than mathematical feature attribution from the underlying ML models.
 
-- Required fields
-- Numeric values
-- Finite values
-- Score range `0–100`
-- Valid risk-level values
-- Upstream M1–M5 evidence
+---
 
-Invalid scores are rejected instead of silently accepted.
+# 🛡️ Module 7 — Controlled Automated Response
+
+## Purpose
+
+M7 converts the unified security assessment into a controlled response recommendation.
+
+The current implementation is deliberately **recommendation-only**. It does not execute firewall rules, IP blocking, rate limiting or other network containment actions.
+
+### Response Logic
+
+| Risk Level | Recommended Action | Priority |
+|---|---|---|
+| Low | Monitor | Low |
+| Medium | Alert | Medium |
+| High | Rate Limit | High |
+| Critical | Temporary Block | Critical |
+
+When multiple severe security indicators are simultaneously present, M7 can recommend **Escalate** for security-administrator review.
+
+### Safety Model
+
+Every response includes:
+
+- Recommended action
+- Priority
+- Safety level
+- Escalation requirement
+- Escalation reasons
+- Dominant module
+- Component scores
+- Execution mode
+
+The execution mode is currently:
+
+```text
+recommendation_only
+```
+
+and:
+
+```text
+automatic_execution = false
+```
+
+### Implementation
+
+```text
+miniproject/backend/automated_response_module.py
+```
+
+### API
+
+```text
+POST /response
+GET  /response/health
+```
+
+### Important Limitation
+
+M7 recommends controlled defensive actions but does **not** perform real network blocking or automatic containment.
+
+---
+
+---
 
 # 🖥️ Sentinel AI Dashboard
 
@@ -829,7 +836,7 @@ The dashboard is designed as a SOC-style security interface.
 
 Current dashboard capabilities include visualization of the implemented security modules and their results.
 
-The dashboard architecture is intended to progressively expose:
+The dashboard exposes the complete implemented analysis pipeline:
 
 ```text
 M1 DDoS Detection
@@ -838,13 +845,17 @@ M3 Behavioral Analytics
 M4 Predictive Threat Detection
 M5 Unified Threat Score
 M6 Explainable AI
-```
-
-Future dashboard extension:
-
-```text
 M7 Automated Response
 ```
+
+Current dashboard capabilities also include:
+
+```text
+M6 Explainable AI
+M7 Automated Response
+```
+
+M7 is displayed as a recommendation-only response layer. No real network containment action is executed.
 
 ---
 
@@ -884,6 +895,17 @@ The current implemented architecture is:
             ┌──────────────────────┐
             │ M5 Unified Threat    │
             │ Scoring              │
+            └──────────┬───────────┘
+                       │
+                       ▼
+            ┌──────────────────────┐
+            │ M6 Explainable AI    │
+            └──────────┬───────────┘
+                       │
+                       ▼
+            ┌──────────────────────┐
+            │ M7 Controlled        │
+            │ Response             │
             └──────────┬───────────┘
                        │
                        ▼
@@ -971,26 +993,6 @@ Risk Level    = High
 The M5 API and health endpoint have been successfully tested.
 
 ---
-
-
-### M6 — Explainable AI
-
-The M6 API and health endpoint have been successfully tested.
-
-A high-risk test using:
-
-```text
-DDoS        = 90
-Fingerprint = 72
-Behavior    = 85
-Prediction  = 78
-Unified     = 82.75
-Risk        = High
-```
-
-produces module-level explanations and identifies the strongest contributing security indicators.
-
-The explanation engine is explicitly documented as **model-agnostic rule-based interpretation**, rather than SHAP or LIME.
 
 # 🧰 Technology Stack
 
@@ -1106,7 +1108,8 @@ AI-DDOS-Detection-System/
 │   │   ├── predictive_threat_metrics.json
 │   │   │
 │   │   ├── unified_scoring_module.py
-│   │   └── explainable_ai_module.py
+│   │   ├── explainable_ai_module.py
+│   │   └── automated_response_module.py
 │   │
 │   └── frontend/
 │       ├── src/
@@ -1174,6 +1177,13 @@ GET  /unified-score/health
 ```text
 POST /explain
 GET  /explain/health
+```
+
+## M7 — Controlled Automated Response
+
+```text
+POST /response
+GET  /response/health
 ```
 
 ## Metrics
@@ -1264,13 +1274,13 @@ The current M5 implementation is a weighted scoring engine.
 
 Its weights are configurable constants rather than learned automatically from a large real-world security dataset.
 
-### 8. No Automated Blocking
+### 8. M6 Explainability
 
-The system does not currently perform real firewall blocking, rate limiting or network isolation.
+M6 uses model-agnostic rule-based interpretation rather than SHAP/LIME feature attribution.
 
-### 9. Explainable AI Scope
+### 9. M7 Response Execution
 
-M6 currently uses model-agnostic rule-based interpretation. It does not provide SHAP/LIME feature attribution or causal explanations.
+M7 is recommendation-only. It does not currently perform real firewall blocking, rate limiting, IP isolation or other network containment.
 
 ---
 
@@ -1278,31 +1288,7 @@ M6 currently uses model-agnostic rule-based interpretation. It does not provide 
 
 The project is designed to evolve into a larger cybersecurity platform.
 
-## M6 — Explainable AI
-
-M6 is implemented as a model-agnostic rule-based explanation layer.
-
-It currently explains:
-
-- Why the unified threat score received its risk level
-- Which security module contributes most
-- Which upstream scores are strongest
-- What security indicators are present
-
-Future versions may add model-specific feature attribution such as SHAP where appropriate.
-
-## M7 — Controlled Automated Response
-
-Future response capabilities may include:
-
-- Alert generation
-- Rate limiting
-- Temporary blocking
-- IP-based controls
-- Suspicious-session isolation
-- Security event logging
-
-Any automated response should be validated and controlled to reduce false-positive impact.
+The current mini-project now implements M1–M7 as an integrated analysis and controlled-response pipeline. The major-project work will focus on moving the same architecture toward live network monitoring and safe real-time operation.
 
 ## Live Network Monitoring
 
@@ -1322,7 +1308,20 @@ M1–M7
 Unified Threat Assessment
         ↓
 Real-Time Dashboard
+        ↓
+Controlled Response
 ```
+
+Future work includes:
+
+- Live packet capture
+- Automatic flow generation
+- Automatic feature extraction
+- Persistent behavioral monitoring
+- Larger and more diverse attack datasets
+- Stronger predictive-model validation
+- Production-grade response controls
+- Security event logging and audit trails
 
 ---
 
@@ -1391,11 +1390,11 @@ The planned major-project architecture is:
 | M4 Predictive Detection | ✅ | ✅ |
 | M5 Unified Threat Scoring | ✅ | ✅ |
 | M6 Explainable AI | ✅ | ✅ |
-| M7 Automated Response | ⏳ | ✅ Planned |
+| M7 Automated Response | ✅ Recommendation-only | Planned controlled execution |
 | Live packet capture | ❌ | Planned |
 | Automatic feature extraction | ❌ | Planned |
 | Real-time monitoring | Partial dashboard | Planned |
-| Controlled network response | ❌ | Planned |
+| Controlled network response | Recommendation-only | Planned |
 
 ---
 
@@ -1440,7 +1439,7 @@ Explain
 Respond
 ```
 
-The current implementation has successfully established the first six stages:
+The current implementation has successfully established all seven stages:
 
 ```text
 M1 → DDoS Detection
@@ -1449,12 +1448,9 @@ M3 → Behavioral Analytics
 M4 → Predictive Threat Detection
 M5 → Unified Threat Scoring
 M6 → Explainable AI
-```
-
-The next development milestone is:
-
-```text
 M7 → Controlled Automated Response
 ```
+
+M7 currently operates in recommendation-only mode, providing a safe foundation for future controlled response execution.
 
 This incremental architecture allows each security capability to be independently tested before being incorporated into a larger real-time cybersecurity system.

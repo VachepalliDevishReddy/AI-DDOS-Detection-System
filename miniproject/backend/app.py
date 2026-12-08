@@ -31,6 +31,11 @@ from explainable_ai_module import (
     explainable_ai_health
 )
 
+from automated_response_module import (
+    determine_response,
+    automated_response_health
+)
+
 
 # ============================================================
 # INITIALIZE FLASK APP
@@ -1137,6 +1142,109 @@ def explainable_ai_health_endpoint():
 
 
 # ============================================================
+# M7 — AUTOMATED RESPONSE
+# ============================================================
+
+@app.route("/response", methods=["POST"])
+def automated_response():
+
+    try:
+
+        data = request.get_json(silent=True)
+
+        if not isinstance(data, dict):
+
+            return jsonify({
+                "status": "error",
+                "message": "JSON object is required"
+            }), 400
+
+        required_fields = [
+            "unified_threat_score",
+            "risk_level",
+            "ddos_score",
+            "fingerprint_score",
+            "behavior_score",
+            "prediction_score"
+        ]
+
+        missing = [
+            field
+            for field in required_fields
+            if field not in data
+        ]
+
+        if missing:
+
+            return jsonify({
+                "status": "error",
+                "message": "Missing required fields",
+                "missing_fields": missing
+            }), 400
+
+        result = determine_response(
+            unified_threat_score=data["unified_threat_score"],
+            risk_level=data["risk_level"],
+            ddos_score=data["ddos_score"],
+            fingerprint_score=data["fingerprint_score"],
+            behavior_score=data["behavior_score"],
+            prediction_score=data["prediction_score"],
+            dominant_module=data.get(
+                "dominant_module",
+                ""
+            ),
+            explanation_summary=data.get(
+                "explanation_summary",
+                ""
+            )
+        )
+
+        return jsonify(result), 200
+
+    except ValueError as error:
+
+        return jsonify({
+            "status": "error",
+            "message": str(error)
+        }), 400
+
+    except Exception as error:
+
+        return jsonify({
+            "status": "error",
+            "message": str(error)
+        }), 500
+
+
+# ============================================================
+# M7 HEALTH
+# ============================================================
+
+@app.route("/response/health", methods=["GET"])
+def automated_response_health_endpoint():
+
+    try:
+
+        result = automated_response_health()
+
+        status_code = (
+            200
+            if result.get("status") == "ready"
+            else 503
+        )
+
+        return jsonify(result), status_code
+
+    except Exception as error:
+
+        return jsonify({
+            "module": "Automated Response",
+            "status": "degraded",
+            "error": str(error)
+        }), 503
+
+
+# ============================================================
 # METRICS
 # ============================================================
 
@@ -1304,6 +1412,21 @@ if __name__ == "__main__":
 
         print(
             "M6 Explainable AI: DEGRADED"
+        )
+
+    try:
+
+        m7 = automated_response_health()
+
+        print(
+            "M7 Automated Response:",
+            m7.get("status", "unknown").upper()
+        )
+
+    except Exception:
+
+        print(
+            "M7 Automated Response: DEGRADED"
         )
 
     print("=" * 70)
