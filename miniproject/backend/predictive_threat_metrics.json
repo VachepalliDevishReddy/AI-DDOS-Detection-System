@@ -1,0 +1,96 @@
+{
+  "model": "PyTorch GRU",
+  "task": "predict_threat_within_next_3_flows",
+  "sequence_length": 10,
+  "prediction_horizon": 3,
+  "feature_count": 18,
+  "features": [
+    "Flow Duration",
+    "Total Fwd Packets",
+    "Total Backward Packets",
+    "Total Length of Fwd Packets",
+    "Total Length of Bwd Packets",
+    "Flow Bytes/s",
+    "Flow Packets/s",
+    "Flow IAT Mean",
+    "Fwd Packets/s",
+    "Bwd Packets/s",
+    "ACK Flag Count",
+    "SYN Flag Count",
+    "RST Flag Count",
+    "Average Packet Size",
+    "Init_Win_bytes_forward",
+    "Init_Win_bytes_backward",
+    "Inbound",
+    "Destination Port"
+  ],
+  "dataset_rows": 784,
+  "train_metrics": {
+    "accuracy": 0.7813084112149533,
+    "precision": 0.7976878612716763,
+    "recall": 0.8544891640866873,
+    "f1": 0.8251121076233184,
+    "roc_auc": 0.8334891056720604,
+    "confusion_matrix": [
+      [
+        142,
+        70
+      ],
+      [
+        47,
+        276
+      ]
+    ]
+  },
+  "validation_metrics": {
+    "accuracy": 0.7523809523809524,
+    "precision": 0.8088235294117647,
+    "recall": 0.8088235294117647,
+    "f1": 0.8088235294117647,
+    "roc_auc": 0.8044515103338632,
+    "confusion_matrix": [
+      [
+        24,
+        13
+      ],
+      [
+        13,
+        55
+      ]
+    ]
+  },
+  "test_metrics": {
+    "accuracy": 0.9523809523809523,
+    "precision": 0.9523809523809523,
+    "recall": 1.0,
+    "f1": 0.975609756097561,
+    "roc_auc": 0.8140000000000001,
+    "confusion_matrix": [
+      [
+        0,
+        5
+      ],
+      [
+        0,
+        100
+      ]
+    ]
+  },
+  "persistence_baseline_test": {
+    "accuracy": 0.8608695652173913,
+    "precision": 0.9893617021276596,
+    "recall": 0.8611111111111112,
+    "f1": 0.9207920792079208,
+    "roc_auc": 0.8591269841269842,
+    "confusion_matrix": [
+      [
+        6,
+        1
+      ],
+      [
+        15,
+        93
+      ]
+    ]
+  }
+}
