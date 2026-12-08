@@ -21,6 +21,11 @@ from predictive_module import (
     predictive_health
 )
 
+from unified_scoring_module import (
+    calculate_unified_score,
+    unified_scoring_health
+)
+
 
 # ============================================================
 # INITIALIZE FLASK APP
@@ -912,6 +917,92 @@ def predictive_health_endpoint():
 
 
 # ============================================================
+# M5 — UNIFIED THREAT SCORING
+# ============================================================
+
+@app.route("/unified-score", methods=["POST"])
+def unified_score():
+
+    try:
+
+        data = request.get_json(silent=True)
+
+        if not isinstance(data, dict):
+
+            return jsonify({
+
+                "status": "error",
+
+                "message": "JSON object is required"
+
+            }), 400
+
+        result = calculate_unified_score(data)
+
+        return jsonify({
+
+            "status": "success",
+
+            "module": "Unified Threat Scoring",
+
+            "results": [result]
+
+        }), 200
+
+    except ValueError as error:
+
+        return jsonify({
+
+            "status": "error",
+
+            "message": str(error)
+
+        }), 400
+
+    except Exception as error:
+
+        return jsonify({
+
+            "status": "error",
+
+            "message": str(error)
+
+        }), 500
+
+
+# ============================================================
+# M5 HEALTH
+# ============================================================
+
+@app.route("/unified-score/health", methods=["GET"])
+def unified_scoring_health_endpoint():
+
+    try:
+
+        result = unified_scoring_health()
+
+        status_code = (
+            200
+            if result.get("status") == "ready"
+            else 503
+        )
+
+        return jsonify(result), status_code
+
+    except Exception as error:
+
+        return jsonify({
+
+            "module": "Unified Threat Scoring",
+
+            "status": "degraded",
+
+            "error": str(error)
+
+        }), 503
+
+
+# ============================================================
 # METRICS
 # ============================================================
 
@@ -1049,6 +1140,21 @@ if __name__ == "__main__":
 
         print(
             "M4 Predictive Threat Detection: DEGRADED"
+        )
+
+    try:
+
+        m5 = unified_scoring_health()
+
+        print(
+            "M5 Unified Threat Scoring:",
+            m5.get("status", "unknown").upper()
+        )
+
+    except Exception:
+
+        print(
+            "M5 Unified Threat Scoring: DEGRADED"
         )
 
     print("=" * 70)
