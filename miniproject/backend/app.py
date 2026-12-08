@@ -26,6 +26,11 @@ from unified_scoring_module import (
     unified_scoring_health
 )
 
+from explainable_ai_module import (
+    explain_threat,
+    explainable_ai_health
+)
+
 
 # ============================================================
 # INITIALIZE FLASK APP
@@ -74,6 +79,98 @@ DDoS_FEATURES = [
 
 
 # ============================================================
+# M1 — MODEL PREDICTION NORMALIZER
+# ============================================================
+
+def _normalize_ddos_prediction(raw_prediction):
+    """
+    Convert the trained model's prediction into the API's
+    numeric prediction + human-readable classification.
+
+    Current model classes:
+        BENIGN
+        Syn
+
+    API convention:
+        0 = Benign
+        1 = Attack
+    """
+
+    if isinstance(raw_prediction, str):
+        label = raw_prediction.strip().lower()
+
+        if label == "syn":
+            return 1, "Attack"
+
+        if label == "benign":
+            return 0, "Benign"
+
+        raise ValueError(
+            f"Unsupported DDoS model class: {raw_prediction}"
+        )
+
+    if isinstance(raw_prediction, (bool, np.bool_)):
+        numeric_prediction = int(raw_prediction)
+
+    else:
+        try:
+            numeric_prediction = int(raw_prediction)
+        except (TypeError, ValueError) as error:
+            raise ValueError(
+                f"Unsupported DDoS model prediction: {raw_prediction}"
+            ) from error
+
+    if numeric_prediction == 1:
+        return 1, "Attack"
+
+    if numeric_prediction == 0:
+        return 0, "Benign"
+
+    raise ValueError(
+        f"Unsupported numeric DDoS model prediction: {numeric_prediction}"
+    )
+
+
+# ============================================================
+# M1 — MODEL INFERENCE HELPER
+# ============================================================
+
+def _run_ddos_model(input_data):
+    """
+    Run the Random Forest model and return a consistent
+    prediction structure regardless of whether the model
+    returns string or numeric class labels.
+    """
+
+    if model is None:
+        raise RuntimeError("DDoS model is not loaded")
+
+    raw_prediction = model.predict(input_data)[0]
+
+    prediction, classification = _normalize_ddos_prediction(
+        raw_prediction
+    )
+
+    if hasattr(model, "predict_proba"):
+
+        probabilities = model.predict_proba(input_data)[0]
+
+        confidence = float(
+            max(probabilities) * 100
+        )
+
+    else:
+
+        confidence = 100.0
+
+    return {
+        "prediction": prediction,
+        "classification": classification,
+        "confidence": round(confidence, 2)
+    }
+
+
+# ============================================================
 # HEALTH CHECK
 # ============================================================
 
@@ -117,14 +214,23 @@ def _feature_group_name(feature):
 # M1 — PREDICT FEATURES
 # ============================================================
 
-@app.route("/predict/features", methods=["POST"])
+@app.route("/predict/features", methods=["GET", "POST"])
 def predict_features():
+
+    if request.method == "GET":
+
+        return jsonify({
+            "status": "success",
+            "features": DDoS_FEATURES,
+            "feature_count": len(DDoS_FEATURES)
+        }), 200
 
     try:
 
         data = request.get_json(silent=True)
 
         if not isinstance(data, dict):
+
             return jsonify({
                 "status": "error",
                 "message": "JSON object is required"
@@ -151,12 +257,15 @@ def predict_features():
             value = data[feature]
 
             if isinstance(value, bool):
+
                 raise ValueError(
                     f"{feature} must be numeric"
                 )
 
             try:
+
                 numeric_value = float(value)
+
             except (TypeError, ValueError):
 
                 raise ValueError(
@@ -176,25 +285,7 @@ def predict_features():
             columns=DDoS_FEATURES
         )
 
-        prediction = int(model.predict(input_data)[0])
-
-        if hasattr(model, "predict_proba"):
-
-            probabilities = model.predict_proba(input_data)[0]
-
-            confidence = float(
-                max(probabilities) * 100
-            )
-
-        else:
-
-            confidence = 100.0
-
-        classification = (
-            "Attack"
-            if prediction == 1
-            else "Benign"
-        )
+        result = _run_ddos_model(input_data)
 
         return jsonify({
 
@@ -202,14 +293,11 @@ def predict_features():
 
             "module": "DDoS Detection",
 
-            "prediction": prediction,
+            "prediction": result["prediction"],
 
-            "classification": classification,
+            "classification": result["classification"],
 
-            "confidence": round(
-                confidence,
-                2
-            ),
+            "confidence": result["confidence"],
 
             "features_used": DDoS_FEATURES
 
@@ -418,7 +506,7 @@ def predict_sample():
 
             }), 404
 
-        if sample_type.lower() == "attack":
+        if str(sample_type).lower() == "attack":
 
             samples = _find_demo_samples(
                 df,
@@ -451,29 +539,7 @@ def predict_sample():
             columns=DDoS_FEATURES
         )
 
-        prediction = int(
-            model.predict(input_data)[0]
-        )
-
-        if hasattr(model, "predict_proba"):
-
-            probabilities = model.predict_proba(
-                input_data
-            )[0]
-
-            confidence = float(
-                max(probabilities) * 100
-            )
-
-        else:
-
-            confidence = 100.0
-
-        classification = (
-            "Attack"
-            if prediction == 1
-            else "Benign"
-        )
+        result = _run_ddos_model(input_data)
 
         return jsonify({
 
@@ -483,18 +549,25 @@ def predict_sample():
 
             "sample_type": sample_type,
 
-            "prediction": prediction,
+            "prediction": result["prediction"],
 
-            "classification": classification,
+            "classification": result["classification"],
 
-            "confidence": round(
-                confidence,
-                2
-            ),
+            "confidence": result["confidence"],
 
             "features": sample
 
         }), 200
+
+    except ValueError as error:
+
+        return jsonify({
+
+            "status": "error",
+
+            "message": str(error)
+
+        }), 400
 
     except Exception as error:
 
@@ -581,29 +654,7 @@ def predict():
             columns=DDoS_FEATURES
         )
 
-        prediction = int(
-            model.predict(input_data)[0]
-        )
-
-        if hasattr(model, "predict_proba"):
-
-            probabilities = model.predict_proba(
-                input_data
-            )[0]
-
-            confidence = float(
-                max(probabilities) * 100
-            )
-
-        else:
-
-            confidence = 100.0
-
-        classification = (
-            "Attack"
-            if prediction == 1
-            else "Benign"
-        )
+        result = _run_ddos_model(input_data)
 
         return jsonify({
 
@@ -613,14 +664,11 @@ def predict():
 
             "results": [{
 
-                "prediction": prediction,
+                "prediction": result["prediction"],
 
-                "classification": classification,
+                "classification": result["classification"],
 
-                "confidence": round(
-                    confidence,
-                    2
-                ),
+                "confidence": result["confidence"],
 
                 "features": data
 
@@ -1003,6 +1051,92 @@ def unified_scoring_health_endpoint():
 
 
 # ============================================================
+# M6 — EXPLAINABLE AI
+# ============================================================
+
+@app.route("/explain", methods=["POST"])
+def explain():
+
+    try:
+
+        data = request.get_json(silent=True)
+
+        if not isinstance(data, dict):
+
+            return jsonify({
+
+                "status": "error",
+
+                "message": "JSON object is required"
+
+            }), 400
+
+        result = explain_threat(data)
+
+        return jsonify({
+
+            "status": "success",
+
+            "module": "Explainable AI",
+
+            "results": [result]
+
+        }), 200
+
+    except ValueError as error:
+
+        return jsonify({
+
+            "status": "error",
+
+            "message": str(error)
+
+        }), 400
+
+    except Exception as error:
+
+        return jsonify({
+
+            "status": "error",
+
+            "message": str(error)
+
+        }), 500
+
+
+# ============================================================
+# M6 HEALTH
+# ============================================================
+
+@app.route("/explain/health", methods=["GET"])
+def explainable_ai_health_endpoint():
+
+    try:
+
+        result = explainable_ai_health()
+
+        status_code = (
+            200
+            if result.get("status") == "ready"
+            else 503
+        )
+
+        return jsonify(result), status_code
+
+    except Exception as error:
+
+        return jsonify({
+
+            "module": "Explainable AI",
+
+            "status": "degraded",
+
+            "error": str(error)
+
+        }), 503
+
+
+# ============================================================
 # METRICS
 # ============================================================
 
@@ -1155,6 +1289,21 @@ if __name__ == "__main__":
 
         print(
             "M5 Unified Threat Scoring: DEGRADED"
+        )
+
+    try:
+
+        m6 = explainable_ai_health()
+
+        print(
+            "M6 Explainable AI:",
+            m6.get("status", "unknown").upper()
+        )
+
+    except Exception:
+
+        print(
+            "M6 Explainable AI: DEGRADED"
         )
 
     print("=" * 70)
