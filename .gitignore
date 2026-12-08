@@ -1,2 +1,4 @@
 miniproject/dataset/*
 __pycache__/
+miniproject/frontend/node_modules.locked/
+miniproject/frontend/src/App_before_M456.jsx
