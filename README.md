@@ -166,9 +166,9 @@ Predictive Threat Detection
        ↓
 Unified Threat Assessment
        ↓
-Future Explainable AI
+Explainable AI
        ↓
-Future Controlled Response
+Controlled Response Recommendation
 ```
 
 The seven security layers are currently implemented, with M7 operating in recommendation-only mode.
@@ -201,9 +201,9 @@ Fuse the outputs of Modules 1–4 into a unified threat score.
 
 Expose the analysis through REST APIs and the Sentinel AI dashboard.
 
-### Objective 7 — Extend toward explainable security
+### Objective 7 — Explain and safely respond to security assessments
 
-Prepare the architecture for future explainable AI and controlled automated response.
+Translate the unified security assessment into human-readable explanations and controlled response recommendations.
 
 ---
 
@@ -217,7 +217,7 @@ Prepare the architecture for future explainable AI and controlled automated resp
 | M4 — Predictive Threat Detection | Near-future threat prediction | ✅ Implemented |
 | M5 — Unified Threat Scoring | Multi-signal threat assessment | ✅ Implemented |
 | M6 — Explainable AI | Explain security decisions | ✅ Implemented |
-| M7 — Automated Response | Controlled response recommendations | ✅ Implemented |
+| M7 — Controlled Response | Controlled response recommendations | ✅ Implemented |
 
 ---
 
@@ -845,14 +845,7 @@ M3 Behavioral Analytics
 M4 Predictive Threat Detection
 M5 Unified Threat Score
 M6 Explainable AI
-M7 Automated Response
-```
-
-Current dashboard capabilities also include:
-
-```text
-M6 Explainable AI
-M7 Automated Response
+M7 Controlled Response Recommendation
 ```
 
 M7 is displayed as a recommendation-only response layer. No real network containment action is executed.
@@ -1390,7 +1383,7 @@ The planned major-project architecture is:
 | M4 Predictive Detection | ✅ | ✅ |
 | M5 Unified Threat Scoring | ✅ | ✅ |
 | M6 Explainable AI | ✅ | ✅ |
-| M7 Automated Response | ✅ Recommendation-only | Planned controlled execution |
+| M7 Controlled Response | ✅ Recommendation-only | Planned controlled execution |
 | Live packet capture | ❌ | Planned |
 | Automatic feature extraction | ❌ | Planned |
 | Real-time monitoring | Partial dashboard | Planned |
